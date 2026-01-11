@@ -14,8 +14,14 @@ import {
   Wrench,
   FileText,
   ArrowRight,
-  BarChart3
+  BarChart3,
+  DollarSign,
+  Users,
+  Trophy,
+  Quote,
+  Sparkles
 } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState("overview");
@@ -113,6 +119,77 @@ export default function Home() {
               </TabsContent>
             </div>
           </Tabs>
+
+          {/* Product Highlights */}
+          <div className="bg-gradient-to-r from-primary/5 via-orange-500/5 to-primary/5 rounded-xl p-6 border border-primary/10">
+            <div className="text-center mb-6">
+              <h3 className="text-xl font-bold text-foreground flex items-center justify-center gap-2">
+                <Sparkles className="w-5 h-5 text-primary" />
+                Our Pepperoni Rollers
+              </h3>
+              <p className="text-sm text-muted-foreground mt-1">
+                You haven't had a pepperoni roll until you've had PEPPERONI ROLLERS!
+              </p>
+            </div>
+            <div className="grid sm:grid-cols-3 gap-4">
+              <Card className="text-center">
+                <CardContent className="pt-6">
+                  <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <DollarSign className="w-6 h-6 text-primary" />
+                  </div>
+                  <p className="text-2xl font-bold text-primary">50%</p>
+                  <p className="text-sm text-muted-foreground">Profit Margin</p>
+                  <p className="text-xs text-muted-foreground mt-1">$1.25 profit per roller</p>
+                </CardContent>
+              </Card>
+              <Card className="text-center">
+                <CardContent className="pt-6">
+                  <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <Trophy className="w-6 h-6 text-primary" />
+                  </div>
+                  <p className="text-2xl font-bold text-primary">1,800+</p>
+                  <p className="text-sm text-muted-foreground">Rolls Sold</p>
+                  <p className="text-xs text-muted-foreground mt-1">By just 11 team members</p>
+                </CardContent>
+              </Card>
+              <Card className="text-center">
+                <CardContent className="pt-6">
+                  <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <Users className="w-6 h-6 text-primary" />
+                  </div>
+                  <p className="text-2xl font-bold text-primary">$1,600+</p>
+                  <p className="text-sm text-muted-foreground">Raised</p>
+                  <p className="text-xs text-muted-foreground mt-1">With just 16 kids selling</p>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+
+          {/* Testimonials */}
+          <div className="space-y-4">
+            <h3 className="text-lg font-semibold text-center flex items-center justify-center gap-2">
+              <Quote className="w-5 h-5 text-primary" />
+              What Our Partners Say
+            </h3>
+            <div className="grid md:grid-cols-2 gap-4">
+              <Card className="bg-muted/30">
+                <CardContent className="pt-6">
+                  <p className="text-sm italic text-muted-foreground mb-3">
+                    "We were looking for something different for a fundraiser for our girls travel softball team. Pepperoni Rollers were a perfect fit. This is such an easy fundraiser - we have 11 girls sell 1800 rolls in a very short time."
+                  </p>
+                  <p className="text-sm font-medium text-foreground">— Joe C., Travel Softball Team</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-muted/30">
+                <CardContent className="pt-6">
+                  <p className="text-sm italic text-muted-foreground mb-3">
+                    "My daughter's dance studio just completed this fundraiser. They made over $1,600 with just 16 kids selling. Everyone we sold to is ready to reorder. It is so easy and they are delicious pepperoni rolls."
+                  </p>
+                  <p className="text-sm font-medium text-foreground">— Susan R., Dance Studio Parent</p>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
 
           <div className="grid md:grid-cols-2 gap-6">
             <div className="bg-primary/5 border border-primary/20 rounded-lg p-6 text-center space-y-4" data-testid="pipeline-cta">
