@@ -597,8 +597,8 @@ export default function Pipeline() {
 
     // Apply sorting
     return filtered.sort((a, b) => {
-      let aVal = "";
-      let bVal = "";
+      let aVal: string | number = "";
+      let bVal: string | number = "";
       
       switch (leadSort.column) {
         case "organization":
@@ -614,8 +614,8 @@ export default function Pipeline() {
           bVal = `${b.firstName} ${b.lastName}`.toLowerCase();
           break;
         case "status":
-          aVal = leadStatuses.indexOf(a.leadStatus).toString();
-          bVal = leadStatuses.indexOf(b.leadStatus).toString();
+          aVal = leadStatuses.indexOf(a.leadStatus);
+          bVal = leadStatuses.indexOf(b.leadStatus);
           break;
         case "source":
           aVal = (a.leadSource || "").toLowerCase();
@@ -623,10 +623,14 @@ export default function Pipeline() {
           break;
       }
       
+      if (typeof aVal === "number" && typeof bVal === "number") {
+        return leadSort.direction === "asc" ? aVal - bVal : bVal - aVal;
+      }
+      
       if (leadSort.direction === "asc") {
-        return aVal.localeCompare(bVal);
+        return String(aVal).localeCompare(String(bVal));
       } else {
-        return bVal.localeCompare(aVal);
+        return String(bVal).localeCompare(String(aVal));
       }
     });
   }, [leads, leadFilters, leadSort]);
