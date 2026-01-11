@@ -1,0 +1,86 @@
+# Pepperoni Rollers Fundraising Management System
+
+## Overview
+
+This is a fundraising workflow management application for Pepperoni Rollers, a food-based fundraising business. The application provides visualization and documentation of the complete order-to-delivery workflow, including flowcharts, swim lane diagrams, and tech stack recommendations. The system is designed to help operations managers track customer contacts, orders, production, and delivery processes.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Routing**: Wouter (lightweight React router)
+- **State Management**: TanStack React Query for server state
+- **UI Components**: shadcn/ui component library built on Radix UI primitives
+- **Styling**: Tailwind CSS with CSS variables for theming
+- **Build Tool**: Vite with hot module replacement
+
+The frontend follows a component-based architecture with reusable UI components in `client/src/components/ui/`. Custom application components like flowcharts and diagrams are in `client/src/components/`. The design follows Material Design-inspired principles focusing on clarity and efficiency for operations management.
+
+### Backend Architecture
+- **Framework**: Express.js with TypeScript
+- **Server**: Node.js with HTTP server
+- **API Pattern**: RESTful endpoints prefixed with `/api`
+- **Build**: esbuild for production bundling
+
+The backend uses a simple storage interface pattern (`IStorage`) allowing easy swapping between in-memory storage and database implementations. Routes are registered in `server/routes.ts`.
+
+### Data Layer
+- **ORM**: Drizzle ORM with PostgreSQL dialect
+- **Schema**: Defined in `shared/schema.ts` using Drizzle's table definitions
+- **Validation**: Zod schemas generated from Drizzle schemas via drizzle-zod
+- **Migrations**: Managed via `drizzle-kit push`
+
+The schema currently includes a users table with UUID primary keys. Workflow-related types (WorkflowStep, SwimLaneEntity) are defined as TypeScript types for frontend use.
+
+### Project Structure
+```
+├── client/           # Frontend React application
+│   ├── src/
+│   │   ├── components/   # React components
+│   │   ├── hooks/        # Custom React hooks
+│   │   ├── lib/          # Utilities and data
+│   │   └── pages/        # Route page components
+├── server/           # Backend Express application
+├── shared/           # Shared types and schema
+└── migrations/       # Database migrations
+```
+
+### Path Aliases
+- `@/*` maps to `client/src/*`
+- `@shared/*` maps to `shared/*`
+- `@assets/*` maps to `attached_assets/*`
+
+## External Dependencies
+
+### Database
+- **PostgreSQL**: Primary database (configured via DATABASE_URL environment variable)
+- **connect-pg-simple**: Session storage for PostgreSQL
+
+### UI Libraries
+- **Radix UI**: Full suite of accessible UI primitives (dialog, dropdown, tabs, etc.)
+- **Lucide React**: Icon library
+- **embla-carousel-react**: Carousel component
+- **cmdk**: Command palette component
+- **vaul**: Drawer component
+- **react-day-picker**: Calendar/date picker
+- **recharts**: Charting library
+
+### Form & Validation
+- **react-hook-form**: Form state management
+- **@hookform/resolvers**: Form validation resolvers
+- **zod**: Schema validation
+
+### Styling
+- **Tailwind CSS**: Utility-first CSS framework
+- **class-variance-authority**: Component variant management
+- **tailwind-merge**: Tailwind class merging utility
+
+### Build & Development
+- **Vite**: Development server and bundler
+- **esbuild**: Production server bundling
+- **tsx**: TypeScript execution for development
+- **drizzle-kit**: Database migration tooling

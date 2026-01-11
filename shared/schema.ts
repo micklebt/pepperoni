@@ -16,3 +16,30 @@ export const insertUserSchema = createInsertSchema(users).pick({
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+
+// Workflow Step Types
+export type FlowchartSymbol = 'terminal' | 'process' | 'decision' | 'data' | 'document' | 'connector';
+
+export interface WorkflowStep {
+  id: string;
+  label: string;
+  description?: string;
+  symbol: FlowchartSymbol;
+  nextSteps?: string[];
+  yesPath?: string;
+  noPath?: string;
+}
+
+export interface SwimLaneEntity {
+  id: string;
+  name: string;
+  color: string;
+  steps: WorkflowStep[];
+}
+
+export interface WorkflowData {
+  title: string;
+  description: string;
+  flowchartSteps: WorkflowStep[];
+  swimLanes: SwimLaneEntity[];
+}

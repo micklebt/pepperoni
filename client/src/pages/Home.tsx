@@ -1,0 +1,135 @@
+import { useState } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { StandardFlowchart } from "@/components/StandardFlowchart";
+import { SwimLaneDiagram } from "@/components/SwimLaneDiagram";
+import { WorkflowSummary } from "@/components/WorkflowSummary";
+import { TechStackRecommendation } from "@/components/TechStackRecommendation";
+import { Badge } from "@/components/ui/badge";
+import { 
+  GitBranch, 
+  Layers, 
+  LayoutList, 
+  Wrench
+} from "lucide-react";
+
+export default function Home() {
+  const [activeTab, setActiveTab] = useState("overview");
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16 gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
+                <span className="text-primary-foreground font-bold text-lg">PR</span>
+              </div>
+              <div>
+                <h1 className="font-semibold text-foreground text-lg leading-tight">
+                  Pepperoni Rollers
+                </h1>
+                <p className="text-xs text-muted-foreground">
+                  Fundraising Workflow Design
+                </p>
+              </div>
+            </div>
+            <Badge variant="outline" className="hidden sm:flex">
+              Draft v1.0
+            </Badge>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="space-y-8">
+          <div className="text-center space-y-3">
+            <h2 className="text-2xl font-bold text-foreground">
+              Fundraising Order-to-Delivery Workflow
+            </h2>
+            <p className="text-muted-foreground max-w-2xl mx-auto">
+              Complete workflow documentation for managing customer fundraising campaigns, 
+              from initial contact through production and delivery.
+            </p>
+          </div>
+
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 h-auto" data-testid="workflow-tabs">
+              <TabsTrigger 
+                value="overview" 
+                className="flex items-center gap-2 py-3"
+                data-testid="tab-overview"
+              >
+                <LayoutList className="w-4 h-4" />
+                <span className="hidden sm:inline">Overview</span>
+              </TabsTrigger>
+              <TabsTrigger 
+                value="flowchart" 
+                className="flex items-center gap-2 py-3"
+                data-testid="tab-flowchart"
+              >
+                <GitBranch className="w-4 h-4" />
+                <span className="hidden sm:inline">Flowchart</span>
+              </TabsTrigger>
+              <TabsTrigger 
+                value="swimlane" 
+                className="flex items-center gap-2 py-3"
+                data-testid="tab-swimlane"
+              >
+                <Layers className="w-4 h-4" />
+                <span className="hidden sm:inline">Swim Lanes</span>
+              </TabsTrigger>
+              <TabsTrigger 
+                value="techstack" 
+                className="flex items-center gap-2 py-3"
+                data-testid="tab-techstack"
+              >
+                <Wrench className="w-4 h-4" />
+                <span className="hidden sm:inline">Tech Stack</span>
+              </TabsTrigger>
+            </TabsList>
+
+            <div className="mt-6">
+              <TabsContent value="overview" className="mt-0">
+                <WorkflowSummary />
+              </TabsContent>
+
+              <TabsContent value="flowchart" className="mt-0">
+                <StandardFlowchart />
+              </TabsContent>
+
+              <TabsContent value="swimlane" className="mt-0">
+                <SwimLaneDiagram />
+              </TabsContent>
+
+              <TabsContent value="techstack" className="mt-0">
+                <TechStackRecommendation />
+              </TabsContent>
+            </div>
+          </Tabs>
+
+          <div className="bg-muted/30 rounded-lg p-6 text-center space-y-4" data-testid="next-steps">
+            <h3 className="font-semibold text-lg">Next Steps</h3>
+            <p className="text-sm text-muted-foreground max-w-xl mx-auto">
+              Once you've reviewed and approved this workflow design, we can proceed with 
+              implementation using Make.com, Airtable, and JotForm (or a custom order form).
+            </p>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Badge variant="secondary">Review workflow steps</Badge>
+              <Badge variant="secondary">Confirm entity responsibilities</Badge>
+              <Badge variant="secondary">Finalize automation triggers</Badge>
+              <Badge variant="secondary">Begin implementation</Badge>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer className="border-t border-border mt-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <p className="text-center text-sm text-muted-foreground">
+            Workflow Design Document for Pepperoni Rollers Fundraising Management
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}
