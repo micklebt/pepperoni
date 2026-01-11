@@ -23,6 +23,13 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 - `GET /api/orders/campaign/:campaignId`: Get orders by campaign
 - Full CRUD routes for organizations, contacts, campaigns, orders, deliveries, feedback, communications
 
+### Card Layout (Updated January 2026)
+Lead and Campaign cards now display:
+- **Row 1**: Organization name (prominent h3 header with bold styling)
+- **Row 2**: City, State with location pin icon
+- **Row 3**: Primary contact name (bold) with email and phone
+- **Advance Button**: Quick status progression button on each card
+
 ### Cache Invalidation Pattern
 Mutations invalidate these query keys to refresh the pipeline:
 - `/api/pipeline/metrics`

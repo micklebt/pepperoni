@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,12 +21,15 @@ import {
   Star,
   AlertCircle,
   Calendar,
-  Plus
+  Plus,
+  MapPin
 } from "lucide-react";
 import { EntityDetailDrawer } from "@/components/pipeline/EntityDetailDrawer";
 import { EntityContextMenu } from "@/components/pipeline/EntityContextMenu";
 import { EntityFormDialog } from "@/components/pipeline/EntityFormDialog";
 import { DeleteConfirmDialog } from "@/components/pipeline/DeleteConfirmDialog";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface PipelineMetrics {
   totalOrganizations: number;
@@ -45,6 +48,8 @@ interface LeadPipelineItem {
   phone: string | null;
   organizationName: string;
   organizationType: string | null;
+  organizationCity: string | null;
+  organizationState: string | null;
   leadStatus: string;
   leadSource: string | null;
   createdAt: string;
@@ -54,7 +59,11 @@ interface CampaignPipelineItem {
   id: string;
   name: string;
   organizationName: string;
+  organizationCity: string | null;
+  organizationState: string | null;
   contactName: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
   status: string;
   goalAmount: string | null;
   orderTotal: string | null;
@@ -136,9 +145,24 @@ interface LeadCardProps {
   onViewDetails: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onStatusAdvance: (newStatus: string) => void;
 }
 
-function LeadCard({ lead, onViewDetails, onEdit, onDelete }: LeadCardProps) {
+const leadStatusOrder = ["new", "contacted", "qualified", "converted"];
+
+function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance }: LeadCardProps) {
+  const currentIndex = leadStatusOrder.indexOf(lead.leadStatus);
+  const nextStatus = currentIndex >= 0 && currentIndex < leadStatusOrder.length - 1 
+    ? leadStatusOrder[currentIndex + 1] 
+    : null;
+
+  const handleAdvance = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (nextStatus) {
+      onStatusAdvance(nextStatus);
+    }
+  };
+
   return (
     <EntityContextMenu
       entityType="lead"
@@ -156,31 +180,52 @@ function LeadCard({ lead, onViewDetails, onEdit, onDelete }: LeadCardProps) {
         <CardContent className="p-4 space-y-3">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
-              <h4 className="font-medium text-sm truncate">{lead.firstName} {lead.lastName}</h4>
-              <p className="text-xs text-muted-foreground truncate">{lead.organizationName}</p>
+              <h3 className="font-semibold text-base text-foreground truncate">{lead.organizationName}</h3>
+              {(lead.organizationCity || lead.organizationState) && (
+                <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                  <MapPin className="w-3 h-3" />
+                  <span>{[lead.organizationCity, lead.organizationState].filter(Boolean).join(", ")}</span>
+                </div>
+              )}
             </div>
             <Badge 
               variant="secondary" 
-              className={`text-xs text-white ${leadStatusColors[lead.leadStatus] || 'bg-gray-500'}`}
+              className={`text-xs text-white shrink-0 ${leadStatusColors[lead.leadStatus] || 'bg-gray-500'}`}
             >
               {leadStatusLabels[lead.leadStatus] || lead.leadStatus}
             </Badge>
           </div>
-          <div className="space-y-1 text-xs text-muted-foreground">
-            <div className="flex items-center gap-1">
-              <Mail className="w-3 h-3" />
-              <span className="truncate">{lead.email}</span>
-            </div>
-            {lead.phone && (
+          
+          <div className="pt-1 border-t">
+            <p className="text-sm font-medium text-foreground">{lead.firstName} {lead.lastName}</p>
+            <div className="space-y-1 text-xs text-muted-foreground mt-1">
               <div className="flex items-center gap-1">
-                <Phone className="w-3 h-3" />
-                <span>{lead.phone}</span>
+                <Mail className="w-3 h-3" />
+                <span className="truncate">{lead.email}</span>
               </div>
-            )}
+              {lead.phone && (
+                <div className="flex items-center gap-1">
+                  <Phone className="w-3 h-3" />
+                  <span>{lead.phone}</span>
+                </div>
+              )}
+            </div>
           </div>
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">{lead.organizationType}</span>
-            <span className="text-muted-foreground">{lead.leadSource}</span>
+          
+          <div className="flex items-center justify-between pt-2">
+            <span className="text-xs text-muted-foreground">{lead.organizationType}</span>
+            {nextStatus && (
+              <Button 
+                size="sm" 
+                variant="outline" 
+                className="h-7 text-xs gap-1"
+                onClick={handleAdvance}
+                data-testid={`button-advance-lead-${lead.id}`}
+              >
+                Advance
+                <ChevronRight className="w-3 h-3" />
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -193,12 +238,27 @@ interface CampaignCardProps {
   onViewDetails: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onStatusAdvance: (newStatus: string) => void;
 }
 
-function CampaignCard({ campaign, onViewDetails, onEdit, onDelete }: CampaignCardProps) {
+const campaignStatusOrder = ["pending", "active", "collecting", "submitted", "production", "scheduled", "delivered", "completed"];
+
+function CampaignCard({ campaign, onViewDetails, onEdit, onDelete, onStatusAdvance }: CampaignCardProps) {
   const goalAmount = parseFloat(campaign.goalAmount || "0");
   const orderTotal = parseFloat(campaign.orderTotal || "0");
   const progress = goalAmount > 0 ? Math.min((orderTotal / goalAmount) * 100, 100) : 0;
+  
+  const currentIndex = campaignStatusOrder.indexOf(campaign.status);
+  const nextStatus = currentIndex >= 0 && currentIndex < campaignStatusOrder.length - 1 
+    ? campaignStatusOrder[currentIndex + 1] 
+    : null;
+
+  const handleAdvance = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (nextStatus) {
+      onStatusAdvance(nextStatus);
+    }
+  };
 
   return (
     <EntityContextMenu
@@ -217,15 +277,42 @@ function CampaignCard({ campaign, onViewDetails, onEdit, onDelete }: CampaignCar
         <CardContent className="p-4 space-y-3">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
-              <h4 className="font-medium text-sm truncate">{campaign.name}</h4>
-              <p className="text-xs text-muted-foreground truncate">{campaign.organizationName}</p>
+              <h3 className="font-semibold text-base text-foreground truncate">{campaign.organizationName}</h3>
+              {(campaign.organizationCity || campaign.organizationState) && (
+                <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                  <MapPin className="w-3 h-3" />
+                  <span>{[campaign.organizationCity, campaign.organizationState].filter(Boolean).join(", ")}</span>
+                </div>
+              )}
             </div>
             <Badge 
               variant="secondary" 
-              className={`text-xs text-white ${campaignStatusColors[campaign.status] || 'bg-gray-500'}`}
+              className={`text-xs text-white shrink-0 ${campaignStatusColors[campaign.status] || 'bg-gray-500'}`}
             >
               {campaignStatusLabels[campaign.status] || campaign.status}
             </Badge>
+          </div>
+          
+          <div className="pt-1 border-t">
+            <p className="text-sm font-medium text-foreground">{campaign.contactName}</p>
+            <div className="space-y-1 text-xs text-muted-foreground mt-1">
+              {campaign.contactEmail && (
+                <div className="flex items-center gap-1">
+                  <Mail className="w-3 h-3" />
+                  <span className="truncate">{campaign.contactEmail}</span>
+                </div>
+              )}
+              {campaign.contactPhone && (
+                <div className="flex items-center gap-1">
+                  <Phone className="w-3 h-3" />
+                  <span>{campaign.contactPhone}</span>
+                </div>
+              )}
+            </div>
+          </div>
+          
+          <div className="text-xs text-muted-foreground italic">
+            {campaign.name}
           </div>
           
           {goalAmount > 0 && (
@@ -238,16 +325,22 @@ function CampaignCard({ campaign, onViewDetails, onEdit, onDelete }: CampaignCar
             </div>
           )}
           
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <div className="flex items-center justify-between text-xs text-muted-foreground pt-2">
             <div className="flex items-center gap-1">
               <Users className="w-3 h-3" />
               <span>{campaign.participantCount || 0} participants</span>
             </div>
-            {campaign.expectedDeliveryDate && (
-              <div className="flex items-center gap-1">
-                <Calendar className="w-3 h-3" />
-                <span>{new Date(campaign.expectedDeliveryDate).toLocaleDateString()}</span>
-              </div>
+            {nextStatus && (
+              <Button 
+                size="sm" 
+                variant="outline" 
+                className="h-7 text-xs gap-1"
+                onClick={handleAdvance}
+                data-testid={`button-advance-campaign-${campaign.id}`}
+              >
+                Advance
+                <ChevronRight className="w-3 h-3" />
+              </Button>
             )}
           </div>
         </CardContent>
@@ -257,6 +350,8 @@ function CampaignCard({ campaign, onViewDetails, onEdit, onDelete }: CampaignCar
 }
 
 export default function Pipeline() {
+  const { toast } = useToast();
+  
   const [drawerState, setDrawerState] = useState<{
     open: boolean;
     entityType: "lead" | "campaign" | "organization";
@@ -278,6 +373,36 @@ export default function Pipeline() {
 
   const { data: metrics } = useQuery<PipelineMetrics>({
     queryKey: ["/api/pipeline/metrics"],
+  });
+
+  const advanceLeadMutation = useMutation({
+    mutationFn: async ({ leadId, newStatus }: { leadId: string; newStatus: string }) => {
+      const response = await apiRequest("PUT", `/api/contacts/${leadId}`, { leadStatus: newStatus });
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Lead advanced", description: "Status updated successfully." });
+      queryClient.invalidateQueries({ queryKey: ["/api/pipeline/metrics"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/pipeline/leads"] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update status.", variant: "destructive" });
+    },
+  });
+
+  const advanceCampaignMutation = useMutation({
+    mutationFn: async ({ campaignId, newStatus }: { campaignId: string; newStatus: string }) => {
+      const response = await apiRequest("PUT", `/api/campaigns/${campaignId}`, { status: newStatus });
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Campaign advanced", description: "Status updated successfully." });
+      queryClient.invalidateQueries({ queryKey: ["/api/pipeline/metrics"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/pipeline/campaigns"] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update status.", variant: "destructive" });
+    },
   });
 
   const { data: leads, isLoading: leadsLoading } = useQuery<LeadPipelineItem[]>({
@@ -472,6 +597,7 @@ export default function Pipeline() {
                             onViewDetails={() => openLeadDetails(lead.id)}
                             onEdit={() => openLeadEdit(lead.id)}
                             onDelete={() => openLeadDelete(lead)}
+                            onStatusAdvance={(newStatus) => advanceLeadMutation.mutate({ leadId: lead.id, newStatus })}
                           />
                         ))}
                         {(leadsByStatus[status] || []).length === 0 && (
@@ -511,6 +637,7 @@ export default function Pipeline() {
                               onViewDetails={() => openCampaignDetails(campaign.id)}
                               onEdit={() => openCampaignEdit(campaign.id)}
                               onDelete={() => openCampaignDelete(campaign)}
+                              onStatusAdvance={(newStatus) => advanceCampaignMutation.mutate({ campaignId: campaign.id, newStatus })}
                             />
                           ))}
                           {(campaignsByStatus[status] || []).length === 0 && (
