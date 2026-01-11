@@ -4,6 +4,8 @@
 
 This is a fundraising workflow management application for Pepperoni Rollers, a food-based fundraising business. The application provides visualization and documentation of the complete order-to-delivery workflow, including flowcharts, swim lane diagrams, and tech stack recommendations. The system is designed to help operations managers track customer contacts, orders, production, and delivery processes.
 
+**See [CHANGELOG.md](./CHANGELOG.md) for a complete history of user-requested features and improvements.**
+
 ## Recent Changes (January 2026)
 
 ### Pipeline Dashboard Enhancement
