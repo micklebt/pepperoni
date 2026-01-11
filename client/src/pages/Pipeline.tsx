@@ -48,6 +48,7 @@ import { EntityDetailDrawer } from "@/components/pipeline/EntityDetailDrawer";
 import { EntityContextMenu } from "@/components/pipeline/EntityContextMenu";
 import { EntityFormDialog } from "@/components/pipeline/EntityFormDialog";
 import { DeleteConfirmDialog } from "@/components/pipeline/DeleteConfirmDialog";
+import { StatusChangeConfirmDialog } from "@/components/pipeline/StatusChangeConfirmDialog";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -402,6 +403,22 @@ export default function Pipeline() {
     status: "all",
   });
 
+  const [statusChangeState, setStatusChangeState] = useState<{
+    open: boolean;
+    entityType: "lead" | "campaign";
+    entityId: string | null;
+    entityName: string;
+    currentStatus: string;
+    newStatus: string;
+  }>({ 
+    open: false, 
+    entityType: "lead", 
+    entityId: null, 
+    entityName: "", 
+    currentStatus: "", 
+    newStatus: "" 
+  });
+
   const { data: metrics } = useQuery<PipelineMetrics>({
     queryKey: ["/api/pipeline/metrics"],
   });
@@ -415,9 +432,11 @@ export default function Pipeline() {
       toast({ title: "Lead advanced", description: "Status updated successfully." });
       queryClient.invalidateQueries({ queryKey: ["/api/pipeline/metrics"] });
       queryClient.invalidateQueries({ queryKey: ["/api/pipeline/leads"] });
+      setStatusChangeState(s => ({ ...s, open: false }));
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to update status.", variant: "destructive" });
+      setStatusChangeState(s => ({ ...s, open: false }));
     },
   });
 
@@ -430,11 +449,51 @@ export default function Pipeline() {
       toast({ title: "Campaign advanced", description: "Status updated successfully." });
       queryClient.invalidateQueries({ queryKey: ["/api/pipeline/metrics"] });
       queryClient.invalidateQueries({ queryKey: ["/api/pipeline/campaigns"] });
+      setStatusChangeState(s => ({ ...s, open: false }));
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to update status.", variant: "destructive" });
+      setStatusChangeState(s => ({ ...s, open: false }));
     },
   });
+
+  const requestLeadStatusChange = (lead: LeadPipelineItem, newStatus: string) => {
+    setStatusChangeState({
+      open: true,
+      entityType: "lead",
+      entityId: lead.id,
+      entityName: `${lead.firstName} ${lead.lastName} (${lead.organizationName})`,
+      currentStatus: lead.leadStatus,
+      newStatus,
+    });
+  };
+
+  const requestCampaignStatusChange = (campaign: CampaignPipelineItem, newStatus: string) => {
+    setStatusChangeState({
+      open: true,
+      entityType: "campaign",
+      entityId: campaign.id,
+      entityName: campaign.name,
+      currentStatus: campaign.status,
+      newStatus,
+    });
+  };
+
+  const confirmStatusChange = () => {
+    if (!statusChangeState.entityId) return;
+    
+    if (statusChangeState.entityType === "lead") {
+      advanceLeadMutation.mutate({ 
+        leadId: statusChangeState.entityId, 
+        newStatus: statusChangeState.newStatus 
+      });
+    } else {
+      advanceCampaignMutation.mutate({ 
+        campaignId: statusChangeState.entityId, 
+        newStatus: statusChangeState.newStatus 
+      });
+    }
+  };
 
   const { data: leads, isLoading: leadsLoading } = useQuery<LeadPipelineItem[]>({
     queryKey: ["/api/pipeline/leads"],
@@ -740,7 +799,7 @@ export default function Pipeline() {
                               onViewDetails={() => openLeadDetails(lead.id)}
                               onEdit={() => openLeadEdit(lead.id)}
                               onDelete={() => openLeadDelete(lead)}
-                              onStatusAdvance={(newStatus) => advanceLeadMutation.mutate({ leadId: lead.id, newStatus })}
+                              onStatusAdvance={(newStatus) => requestLeadStatusChange(lead, newStatus)}
                             />
                           ))}
                           {statusLeads.length === 0 && (
@@ -816,7 +875,7 @@ export default function Pipeline() {
                                       size="sm"
                                       variant="outline"
                                       className="h-7 text-xs"
-                                      onClick={() => advanceLeadMutation.mutate({ leadId: lead.id, newStatus: nextStatus })}
+                                      onClick={() => requestLeadStatusChange(lead, nextStatus)}
                                       data-testid={`button-table-advance-lead-${lead.id}`}
                                     >
                                       Advance
@@ -933,7 +992,7 @@ export default function Pipeline() {
                                 onViewDetails={() => openCampaignDetails(campaign.id)}
                                 onEdit={() => openCampaignEdit(campaign.id)}
                                 onDelete={() => openCampaignDelete(campaign)}
-                                onStatusAdvance={(newStatus) => advanceCampaignMutation.mutate({ campaignId: campaign.id, newStatus })}
+                                onStatusAdvance={(newStatus) => requestCampaignStatusChange(campaign, newStatus)}
                               />
                             ))}
                             {statusCampaigns.length === 0 && (
@@ -1029,7 +1088,7 @@ export default function Pipeline() {
                                       size="sm"
                                       variant="outline"
                                       className="h-7 text-xs"
-                                      onClick={() => advanceCampaignMutation.mutate({ campaignId: campaign.id, newStatus: nextStatus })}
+                                      onClick={() => requestCampaignStatusChange(campaign, nextStatus)}
                                       data-testid={`button-table-advance-campaign-${campaign.id}`}
                                     >
                                       Advance
@@ -1055,6 +1114,17 @@ export default function Pipeline() {
               )}
             </TabsContent>
           </Tabs>
+
+          <StatusChangeConfirmDialog
+            open={statusChangeState.open}
+            onClose={() => setStatusChangeState(s => ({ ...s, open: false }))}
+            onConfirm={confirmStatusChange}
+            entityType={statusChangeState.entityType}
+            entityName={statusChangeState.entityName}
+            currentStatus={statusChangeState.currentStatus}
+            newStatus={statusChangeState.newStatus}
+            isPending={advanceLeadMutation.isPending || advanceCampaignMutation.isPending}
+          />
 
           <div className="grid md:grid-cols-3 gap-6" data-testid="quick-stats">
             <Card>
