@@ -65,6 +65,27 @@ This document tracks all user-requested changes, improvements, and UI/UX capabil
 - Toggle between ascending/descending order by clicking the same column
 - Progress column sorts by percentage completion
 
+### Mail Merge Communication Composer
+- 5 boilerplate communication templates:
+  1. **Welcome & Introduction** - Initial outreach to new leads
+  2. **Campaign Kickoff** - Sent when campaign is activated
+  3. **Order Deadline Reminder** - Reminder as deadline approaches
+  4. **Delivery Confirmation** - Confirms delivery date and details
+  5. **Thank You & Follow-up** - Post-campaign thank you with feedback request
+- Select recipient by Contact or Organization
+- Optionally link to a Campaign for context
+- Mail merge replaces placeholders with actual data (name, organization, dates, etc.)
+- Preview mode shows merged content before sending
+- Edit mode allows customization before sending
+- Enter sender initials to track who sent communication
+- Supports Email, Letter, and SMS formats
+- All communications logged to repository with:
+  - Date and time
+  - Sender initials
+  - Communication type (email/letter/sms)
+  - Template used
+  - Full content
+
 ---
 
 ## Components Added
@@ -76,6 +97,7 @@ This document tracks all user-requested changes, improvements, and UI/UX capabil
 | `EntityFormDialog` | Modal forms for creating/editing contacts, campaigns, organizations |
 | `DeleteConfirmDialog` | Confirmation dialog for delete operations |
 | `StatusChangeConfirmDialog` | Confirmation dialog for status changes |
+| `CommunicationComposer` | Mail merge communication composer with templates |
 
 ---
 

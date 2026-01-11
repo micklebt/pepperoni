@@ -166,10 +166,13 @@ export const communicationLog = pgTable("communication_log", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   contactId: varchar("contact_id").references(() => contacts.id),
   campaignId: varchar("campaign_id").references(() => campaigns.id),
-  type: text("type"), // email, phone, sms, in-person
+  organizationId: varchar("organization_id").references(() => organizations.id),
+  type: text("type"), // email, phone, sms, letter
   direction: text("direction"), // inbound, outbound
   subject: text("subject"),
   content: text("content"),
+  templateUsed: text("template_used"), // which boilerplate template was used
+  senderInitials: text("sender_initials"), // user initials who sent this
   sentBy: varchar("sent_by").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -309,6 +312,10 @@ export const insertFeedbackSchema = createInsertSchema(feedback).omit({
 export const insertCommunicationLogSchema = createInsertSchema(communicationLog).omit({
   id: true,
   createdAt: true,
+}).extend({
+  organizationId: z.string().nullable().optional(),
+  templateUsed: z.string().nullable().optional(),
+  senderInitials: z.string().nullable().optional(),
 });
 
 // Types

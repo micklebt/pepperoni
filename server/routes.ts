@@ -163,12 +163,15 @@ const updateFeedbackSchema = z.object({
 }).partial();
 
 const createCommunicationSchema = z.object({
-  contactId: z.string().min(1, "Contact ID is required"),
+  contactId: z.string().optional().nullable(),
+  organizationId: z.string().optional().nullable(),
   campaignId: z.string().optional().nullable(),
   type: z.string().min(1, "Communication type is required"),
   direction: z.string().min(1, "Direction is required"),
   subject: z.string().optional().nullable(),
   content: z.string().optional().nullable(),
+  templateUsed: z.string().optional().nullable(),
+  senderInitials: z.string().optional().nullable(),
   sentBy: z.string().optional().nullable(),
 });
 
@@ -996,12 +999,15 @@ export async function registerRoutes(
       const data = parseResult.data;
       
       const communication = await storage.createCommunicationLog({
-        contactId: data.contactId,
+        contactId: data.contactId || null,
+        organizationId: data.organizationId || null,
         campaignId: data.campaignId || null,
         type: data.type,
         direction: data.direction,
         subject: data.subject || null,
         content: data.content || null,
+        templateUsed: data.templateUsed || null,
+        senderInitials: data.senderInitials || null,
         sentBy: data.sentBy || null,
       });
       

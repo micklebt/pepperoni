@@ -52,6 +52,7 @@ import { EntityContextMenu } from "@/components/pipeline/EntityContextMenu";
 import { EntityFormDialog } from "@/components/pipeline/EntityFormDialog";
 import { DeleteConfirmDialog } from "@/components/pipeline/DeleteConfirmDialog";
 import { StatusChangeConfirmDialog } from "@/components/pipeline/StatusChangeConfirmDialog";
+import { CommunicationComposer } from "@/components/pipeline/CommunicationComposer";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -462,6 +463,13 @@ export default function Pipeline() {
     newStatus: "" 
   });
 
+  const [composerState, setComposerState] = useState<{
+    open: boolean;
+    contactId: string | null;
+    organizationId: string | null;
+    campaignId: string | null;
+  }>({ open: false, contactId: null, organizationId: null, campaignId: null });
+
   const { data: metrics } = useQuery<PipelineMetrics>({
     queryKey: ["/api/pipeline/metrics"],
   });
@@ -732,6 +740,16 @@ export default function Pipeline() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="gap-2"
+                onClick={() => setComposerState({ open: true, contactId: null, organizationId: null, campaignId: null })}
+                data-testid="button-compose-communication"
+              >
+                <Mail className="w-4 h-4" />
+                Compose
+              </Button>
               <Button 
                 variant="outline" 
                 size="sm" 
@@ -1507,6 +1525,31 @@ export default function Pipeline() {
         entityName={deleteState.entityName}
         open={deleteState.open}
         onClose={() => setDeleteState({ ...deleteState, open: false })}
+      />
+
+      <StatusChangeConfirmDialog
+        open={statusChangeState.open}
+        onClose={() => setStatusChangeState(s => ({ ...s, open: false }))}
+        entityType={statusChangeState.entityType}
+        entityName={statusChangeState.entityName}
+        currentStatus={statusChangeState.currentStatus}
+        newStatus={statusChangeState.newStatus}
+        onConfirm={confirmStatusChange}
+        isPending={advanceLeadMutation.isPending || advanceCampaignMutation.isPending}
+      />
+
+      <CommunicationComposer
+        open={composerState.open}
+        onOpenChange={(open) => {
+          if (!open) {
+            setComposerState({ open: false, contactId: null, organizationId: null, campaignId: null });
+          } else {
+            setComposerState(s => ({ ...s, open }));
+          }
+        }}
+        preselectedContactId={composerState.contactId}
+        preselectedOrganizationId={composerState.organizationId}
+        preselectedCampaignId={composerState.campaignId}
       />
     </div>
   );
