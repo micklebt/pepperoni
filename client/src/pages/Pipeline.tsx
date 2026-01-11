@@ -42,7 +42,10 @@ import {
   LayoutGrid,
   List,
   Search,
-  X
+  X,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown
 } from "lucide-react";
 import { EntityDetailDrawer } from "@/components/pipeline/EntityDetailDrawer";
 import { EntityContextMenu } from "@/components/pipeline/EntityContextMenu";
@@ -431,6 +434,18 @@ export default function Pipeline() {
     status: "all",
   });
 
+  // Sort state for leads table
+  const [leadSort, setLeadSort] = useState<{
+    column: "organization" | "location" | "contact" | "status" | "source";
+    direction: "asc" | "desc";
+  }>({ column: "organization", direction: "asc" });
+
+  // Sort state for campaigns table
+  const [campaignSort, setCampaignSort] = useState<{
+    column: "campaign" | "organization" | "contact" | "status" | "progress";
+    direction: "asc" | "desc";
+  }>({ column: "campaign", direction: "asc" });
+
   const [statusChangeState, setStatusChangeState] = useState<{
     open: boolean;
     entityType: "lead" | "campaign";
@@ -557,7 +572,7 @@ export default function Pipeline() {
   }, [leads]);
 
   const filteredLeads = useMemo(() => {
-    return (leads || []).filter(lead => {
+    const filtered = (leads || []).filter(lead => {
       const matchesSearch = leadFilters.search === "" || 
         lead.organizationName.toLowerCase().includes(leadFilters.search.toLowerCase()) ||
         lead.firstName.toLowerCase().includes(leadFilters.search.toLowerCase()) ||
@@ -567,10 +582,45 @@ export default function Pipeline() {
       const matchesType = leadFilters.organizationType === "all" || lead.organizationType === leadFilters.organizationType;
       return matchesSearch && matchesStatus && matchesType;
     });
-  }, [leads, leadFilters]);
+
+    // Apply sorting
+    return filtered.sort((a, b) => {
+      let aVal = "";
+      let bVal = "";
+      
+      switch (leadSort.column) {
+        case "organization":
+          aVal = a.organizationName.toLowerCase();
+          bVal = b.organizationName.toLowerCase();
+          break;
+        case "location":
+          aVal = `${a.organizationCity || ""} ${a.organizationState || ""}`.toLowerCase();
+          bVal = `${b.organizationCity || ""} ${b.organizationState || ""}`.toLowerCase();
+          break;
+        case "contact":
+          aVal = `${a.firstName} ${a.lastName}`.toLowerCase();
+          bVal = `${b.firstName} ${b.lastName}`.toLowerCase();
+          break;
+        case "status":
+          aVal = leadStatuses.indexOf(a.leadStatus).toString();
+          bVal = leadStatuses.indexOf(b.leadStatus).toString();
+          break;
+        case "source":
+          aVal = (a.leadSource || "").toLowerCase();
+          bVal = (b.leadSource || "").toLowerCase();
+          break;
+      }
+      
+      if (leadSort.direction === "asc") {
+        return aVal.localeCompare(bVal);
+      } else {
+        return bVal.localeCompare(aVal);
+      }
+    });
+  }, [leads, leadFilters, leadSort]);
 
   const filteredCampaigns = useMemo(() => {
-    return (campaigns || []).filter(campaign => {
+    const filtered = (campaigns || []).filter(campaign => {
       const matchesSearch = campaignFilters.search === "" ||
         campaign.name.toLowerCase().includes(campaignFilters.search.toLowerCase()) ||
         campaign.organizationName.toLowerCase().includes(campaignFilters.search.toLowerCase()) ||
@@ -578,7 +628,50 @@ export default function Pipeline() {
       const matchesStatus = campaignFilters.status === "all" || campaign.status === campaignFilters.status;
       return matchesSearch && matchesStatus;
     });
-  }, [campaigns, campaignFilters]);
+
+    // Apply sorting
+    return filtered.sort((a, b) => {
+      let aVal: string | number = "";
+      let bVal: string | number = "";
+      
+      switch (campaignSort.column) {
+        case "campaign":
+          aVal = a.name.toLowerCase();
+          bVal = b.name.toLowerCase();
+          break;
+        case "organization":
+          aVal = a.organizationName.toLowerCase();
+          bVal = b.organizationName.toLowerCase();
+          break;
+        case "contact":
+          aVal = a.contactName.toLowerCase();
+          bVal = b.contactName.toLowerCase();
+          break;
+        case "status":
+          aVal = campaignStatuses.indexOf(a.status);
+          bVal = campaignStatuses.indexOf(b.status);
+          break;
+        case "progress":
+          const aGoal = parseFloat(a.goalAmount || "0");
+          const aTotal = parseFloat(a.orderTotal || "0");
+          const bGoal = parseFloat(b.goalAmount || "0");
+          const bTotal = parseFloat(b.orderTotal || "0");
+          aVal = aGoal > 0 ? (aTotal / aGoal) * 100 : 0;
+          bVal = bGoal > 0 ? (bTotal / bGoal) * 100 : 0;
+          break;
+      }
+      
+      if (typeof aVal === "number" && typeof bVal === "number") {
+        return campaignSort.direction === "asc" ? aVal - bVal : bVal - aVal;
+      }
+      
+      if (campaignSort.direction === "asc") {
+        return String(aVal).localeCompare(String(bVal));
+      } else {
+        return String(bVal).localeCompare(String(aVal));
+      }
+    });
+  }, [campaigns, campaignFilters, campaignSort]);
 
   const openLeadDetails = (leadId: string) => {
     setDrawerState({ open: true, entityType: "lead", entityId: leadId });
@@ -845,11 +938,91 @@ export default function Pipeline() {
                   <Table data-testid="leads-table">
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Organization</TableHead>
-                        <TableHead>Location</TableHead>
-                        <TableHead>Contact</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Source</TableHead>
+                        <TableHead 
+                          className="cursor-pointer select-none hover:bg-muted/50"
+                          onClick={() => setLeadSort(prev => ({
+                            column: "organization",
+                            direction: prev.column === "organization" && prev.direction === "asc" ? "desc" : "asc"
+                          }))}
+                          data-testid="sort-lead-organization"
+                        >
+                          <div className="flex items-center gap-1">
+                            Organization
+                            {leadSort.column === "organization" ? (
+                              leadSort.direction === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                            ) : (
+                              <ArrowUpDown className="h-3 w-3 text-muted-foreground/50" />
+                            )}
+                          </div>
+                        </TableHead>
+                        <TableHead 
+                          className="cursor-pointer select-none hover:bg-muted/50"
+                          onClick={() => setLeadSort(prev => ({
+                            column: "location",
+                            direction: prev.column === "location" && prev.direction === "asc" ? "desc" : "asc"
+                          }))}
+                          data-testid="sort-lead-location"
+                        >
+                          <div className="flex items-center gap-1">
+                            Location
+                            {leadSort.column === "location" ? (
+                              leadSort.direction === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                            ) : (
+                              <ArrowUpDown className="h-3 w-3 text-muted-foreground/50" />
+                            )}
+                          </div>
+                        </TableHead>
+                        <TableHead 
+                          className="cursor-pointer select-none hover:bg-muted/50"
+                          onClick={() => setLeadSort(prev => ({
+                            column: "contact",
+                            direction: prev.column === "contact" && prev.direction === "asc" ? "desc" : "asc"
+                          }))}
+                          data-testid="sort-lead-contact"
+                        >
+                          <div className="flex items-center gap-1">
+                            Contact
+                            {leadSort.column === "contact" ? (
+                              leadSort.direction === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                            ) : (
+                              <ArrowUpDown className="h-3 w-3 text-muted-foreground/50" />
+                            )}
+                          </div>
+                        </TableHead>
+                        <TableHead 
+                          className="cursor-pointer select-none hover:bg-muted/50"
+                          onClick={() => setLeadSort(prev => ({
+                            column: "status",
+                            direction: prev.column === "status" && prev.direction === "asc" ? "desc" : "asc"
+                          }))}
+                          data-testid="sort-lead-status"
+                        >
+                          <div className="flex items-center gap-1">
+                            Status
+                            {leadSort.column === "status" ? (
+                              leadSort.direction === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                            ) : (
+                              <ArrowUpDown className="h-3 w-3 text-muted-foreground/50" />
+                            )}
+                          </div>
+                        </TableHead>
+                        <TableHead 
+                          className="cursor-pointer select-none hover:bg-muted/50"
+                          onClick={() => setLeadSort(prev => ({
+                            column: "source",
+                            direction: prev.column === "source" && prev.direction === "asc" ? "desc" : "asc"
+                          }))}
+                          data-testid="sort-lead-source"
+                        >
+                          <div className="flex items-center gap-1">
+                            Source
+                            {leadSort.column === "source" ? (
+                              leadSort.direction === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                            ) : (
+                              <ArrowUpDown className="h-3 w-3 text-muted-foreground/50" />
+                            )}
+                          </div>
+                        </TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -1044,11 +1217,91 @@ export default function Pipeline() {
                   <Table data-testid="campaigns-table">
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Campaign</TableHead>
-                        <TableHead>Organization</TableHead>
-                        <TableHead>Contact</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Progress</TableHead>
+                        <TableHead 
+                          className="cursor-pointer select-none hover:bg-muted/50"
+                          onClick={() => setCampaignSort(prev => ({
+                            column: "campaign",
+                            direction: prev.column === "campaign" && prev.direction === "asc" ? "desc" : "asc"
+                          }))}
+                          data-testid="sort-campaign-campaign"
+                        >
+                          <div className="flex items-center gap-1">
+                            Campaign
+                            {campaignSort.column === "campaign" ? (
+                              campaignSort.direction === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                            ) : (
+                              <ArrowUpDown className="h-3 w-3 text-muted-foreground/50" />
+                            )}
+                          </div>
+                        </TableHead>
+                        <TableHead 
+                          className="cursor-pointer select-none hover:bg-muted/50"
+                          onClick={() => setCampaignSort(prev => ({
+                            column: "organization",
+                            direction: prev.column === "organization" && prev.direction === "asc" ? "desc" : "asc"
+                          }))}
+                          data-testid="sort-campaign-organization"
+                        >
+                          <div className="flex items-center gap-1">
+                            Organization
+                            {campaignSort.column === "organization" ? (
+                              campaignSort.direction === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                            ) : (
+                              <ArrowUpDown className="h-3 w-3 text-muted-foreground/50" />
+                            )}
+                          </div>
+                        </TableHead>
+                        <TableHead 
+                          className="cursor-pointer select-none hover:bg-muted/50"
+                          onClick={() => setCampaignSort(prev => ({
+                            column: "contact",
+                            direction: prev.column === "contact" && prev.direction === "asc" ? "desc" : "asc"
+                          }))}
+                          data-testid="sort-campaign-contact"
+                        >
+                          <div className="flex items-center gap-1">
+                            Contact
+                            {campaignSort.column === "contact" ? (
+                              campaignSort.direction === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                            ) : (
+                              <ArrowUpDown className="h-3 w-3 text-muted-foreground/50" />
+                            )}
+                          </div>
+                        </TableHead>
+                        <TableHead 
+                          className="cursor-pointer select-none hover:bg-muted/50"
+                          onClick={() => setCampaignSort(prev => ({
+                            column: "status",
+                            direction: prev.column === "status" && prev.direction === "asc" ? "desc" : "asc"
+                          }))}
+                          data-testid="sort-campaign-status"
+                        >
+                          <div className="flex items-center gap-1">
+                            Status
+                            {campaignSort.column === "status" ? (
+                              campaignSort.direction === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                            ) : (
+                              <ArrowUpDown className="h-3 w-3 text-muted-foreground/50" />
+                            )}
+                          </div>
+                        </TableHead>
+                        <TableHead 
+                          className="cursor-pointer select-none hover:bg-muted/50"
+                          onClick={() => setCampaignSort(prev => ({
+                            column: "progress",
+                            direction: prev.column === "progress" && prev.direction === "asc" ? "desc" : "asc"
+                          }))}
+                          data-testid="sort-campaign-progress"
+                        >
+                          <div className="flex items-center gap-1">
+                            Progress
+                            {campaignSort.column === "progress" ? (
+                              campaignSort.direction === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
+                            ) : (
+                              <ArrowUpDown className="h-3 w-3 text-muted-foreground/50" />
+                            )}
+                          </div>
+                        </TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>

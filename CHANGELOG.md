@@ -57,6 +57,14 @@ This document tracks all user-requested changes, improvements, and UI/UX capabil
   - Table view contact columns
 - Click events properly isolated (don't trigger card navigation)
 
+### Table Column Sorting
+- Click any column header in table view to sort
+- Visual sort indicators show current sort column and direction
+- **Leads table**: Sort by Organization, Location, Contact, Status, Source
+- **Campaigns table**: Sort by Campaign, Organization, Contact, Status, Progress
+- Toggle between ascending/descending order by clicking the same column
+- Progress column sorts by percentage completion
+
 ---
 
 ## Components Added
