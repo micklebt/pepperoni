@@ -222,12 +222,26 @@ function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance }: Le
             <div className="space-y-1 text-xs text-muted-foreground mt-1">
               <div className="flex items-center gap-1">
                 <Mail className="w-3 h-3" />
-                <span className="truncate">{lead.email}</span>
+                <a 
+                  href={`mailto:${lead.email}`}
+                  className="truncate text-primary hover:underline"
+                  onClick={(e) => e.stopPropagation()}
+                  data-testid={`link-lead-email-${lead.id}`}
+                >
+                  {lead.email}
+                </a>
               </div>
               {lead.phone && (
                 <div className="flex items-center gap-1">
                   <Phone className="w-3 h-3" />
-                  <span>{lead.phone}</span>
+                  <a 
+                    href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`}
+                    className="text-primary hover:underline"
+                    onClick={(e) => e.stopPropagation()}
+                    data-testid={`link-lead-phone-${lead.id}`}
+                  >
+                    {lead.phone}
+                  </a>
                 </div>
               )}
             </div>
@@ -320,13 +334,27 @@ function CampaignCard({ campaign, onViewDetails, onEdit, onDelete, onStatusAdvan
               {campaign.contactEmail && (
                 <div className="flex items-center gap-1">
                   <Mail className="w-3 h-3" />
-                  <span className="truncate">{campaign.contactEmail}</span>
+                  <a 
+                    href={`mailto:${campaign.contactEmail}`}
+                    className="truncate text-primary hover:underline"
+                    onClick={(e) => e.stopPropagation()}
+                    data-testid={`link-campaign-email-${campaign.id}`}
+                  >
+                    {campaign.contactEmail}
+                  </a>
                 </div>
               )}
               {campaign.contactPhone && (
                 <div className="flex items-center gap-1">
                   <Phone className="w-3 h-3" />
-                  <span>{campaign.contactPhone}</span>
+                  <a 
+                    href={`tel:${campaign.contactPhone.replace(/[^\d+]/g, '')}`}
+                    className="text-primary hover:underline"
+                    onClick={(e) => e.stopPropagation()}
+                    data-testid={`link-campaign-phone-${campaign.id}`}
+                  >
+                    {campaign.contactPhone}
+                  </a>
                 </div>
               )}
             </div>
@@ -856,10 +884,15 @@ export default function Pipeline() {
                                   ? `${lead.organizationCity}, ${lead.organizationState}` 
                                   : "-"}
                               </TableCell>
-                              <TableCell>
+                              <TableCell onClick={(e) => e.stopPropagation()}>
                                 <div>
                                   <p className="font-medium">{lead.firstName} {lead.lastName}</p>
-                                  <p className="text-xs text-muted-foreground">{lead.email}</p>
+                                  <a 
+                                    href={`mailto:${lead.email}`}
+                                    className="text-xs text-primary hover:underline"
+                                  >
+                                    {lead.email}
+                                  </a>
                                 </div>
                               </TableCell>
                               <TableCell>
@@ -1058,10 +1091,19 @@ export default function Pipeline() {
                                   </p>
                                 </div>
                               </TableCell>
-                              <TableCell>
+                              <TableCell onClick={(e) => e.stopPropagation()}>
                                 <div>
                                   <p className="font-medium">{campaign.contactName}</p>
-                                  <p className="text-xs text-muted-foreground">{campaign.contactEmail || "-"}</p>
+                                  {campaign.contactEmail ? (
+                                    <a 
+                                      href={`mailto:${campaign.contactEmail}`}
+                                      className="text-xs text-primary hover:underline"
+                                    >
+                                      {campaign.contactEmail}
+                                    </a>
+                                  ) : (
+                                    <p className="text-xs text-muted-foreground">-</p>
+                                  )}
                                 </div>
                               </TableCell>
                               <TableCell>

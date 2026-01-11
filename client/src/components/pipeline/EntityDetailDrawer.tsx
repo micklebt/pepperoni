@@ -159,12 +159,24 @@ export function EntityDetailDrawer({
                 <CardContent className="space-y-3">
                   <div className="flex items-center gap-2 text-sm">
                     <Mail className="w-4 h-4 text-muted-foreground" />
-                    <span>{contact.email}</span>
+                    <a 
+                      href={`mailto:${contact.email}`} 
+                      className="text-primary hover:underline"
+                      data-testid="link-contact-email"
+                    >
+                      {contact.email}
+                    </a>
                   </div>
                   {contact.phone && (
                     <div className="flex items-center gap-2 text-sm">
                       <Phone className="w-4 h-4 text-muted-foreground" />
-                      <span>{contact.phone}</span>
+                      <a 
+                        href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`} 
+                        className="text-primary hover:underline"
+                        data-testid="link-contact-phone"
+                      >
+                        {contact.phone}
+                      </a>
                     </div>
                   )}
                   {contact.role && (
