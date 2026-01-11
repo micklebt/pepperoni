@@ -13,7 +13,8 @@ import {
   LayoutList, 
   Wrench,
   FileText,
-  ArrowRight
+  ArrowRight,
+  BarChart3
 } from "lucide-react";
 
 export default function Home() {
@@ -111,20 +112,38 @@ export default function Home() {
             </div>
           </Tabs>
 
-          <div className="bg-primary/5 border border-primary/20 rounded-lg p-6 text-center space-y-4" data-testid="forms-cta">
-            <div className="flex items-center justify-center gap-2">
-              <FileText className="w-6 h-6 text-primary" />
-              <h3 className="font-semibold text-lg">View Demo Forms</h3>
+          <div className="grid md:grid-cols-2 gap-6">
+            <div className="bg-primary/5 border border-primary/20 rounded-lg p-6 text-center space-y-4" data-testid="pipeline-cta">
+              <div className="flex items-center justify-center gap-2">
+                <BarChart3 className="w-6 h-6 text-primary" />
+                <h3 className="font-semibold text-lg">Pipeline Dashboard</h3>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                View all fundraisers across different stages - from new leads to completed campaigns with demo data.
+              </p>
+              <Link href="/pipeline" asChild>
+                <Button className="gap-2" data-testid="button-view-pipeline">
+                  View Pipeline
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              </Link>
             </div>
-            <p className="text-sm text-muted-foreground max-w-xl mx-auto">
-              We've created responsive web forms for the fundraising workflow. Preview the Lead Inquiry, Order Collection, Delivery Scheduling, and Feedback forms.
-            </p>
-            <Link href="/forms" asChild>
-              <Button className="gap-2" data-testid="button-view-forms">
-                View Forms Demo
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
+
+            <div className="bg-muted/30 border border-border rounded-lg p-6 text-center space-y-4" data-testid="forms-cta">
+              <div className="flex items-center justify-center gap-2">
+                <FileText className="w-6 h-6 text-primary" />
+                <h3 className="font-semibold text-lg">Demo Forms</h3>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Preview responsive web forms for Lead Inquiry, Order Collection, Delivery Scheduling, and Feedback.
+              </p>
+              <Link href="/forms" asChild>
+                <Button variant="outline" className="gap-2" data-testid="button-view-forms">
+                  View Forms
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              </Link>
+            </div>
           </div>
 
           <div className="bg-muted/30 rounded-lg p-6 text-center space-y-4" data-testid="next-steps">

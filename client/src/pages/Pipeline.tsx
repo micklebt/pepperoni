@@ -1,0 +1,472 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { 
+  Users, 
+  Building2, 
+  Target, 
+  TrendingUp,
+  Package,
+  Truck,
+  CheckCircle2,
+  Clock,
+  DollarSign,
+  ArrowLeft,
+  ChevronRight,
+  Phone,
+  Mail,
+  Star,
+  AlertCircle,
+  Calendar
+} from "lucide-react";
+
+interface PipelineMetrics {
+  totalOrganizations: number;
+  totalContacts: number;
+  activeCampaigns: number;
+  totalRevenue: number;
+  pendingOrders: number;
+  scheduledDeliveries: number;
+}
+
+interface LeadPipelineItem {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  organizationName: string;
+  organizationType: string | null;
+  leadStatus: string;
+  leadSource: string | null;
+  createdAt: string;
+}
+
+interface CampaignPipelineItem {
+  id: string;
+  name: string;
+  organizationName: string;
+  contactName: string;
+  status: string;
+  goalAmount: string | null;
+  orderTotal: string | null;
+  participantCount: number | null;
+  startDate: string | null;
+  endDate: string | null;
+  expectedDeliveryDate: string | null;
+}
+
+const leadStatusColors: Record<string, string> = {
+  new: "bg-blue-500",
+  contacted: "bg-amber-500",
+  qualified: "bg-purple-500",
+  converted: "bg-green-500",
+  lost: "bg-gray-500",
+};
+
+const campaignStatusColors: Record<string, string> = {
+  pending: "bg-gray-400",
+  active: "bg-blue-500",
+  collecting: "bg-indigo-500",
+  submitted: "bg-amber-500",
+  production: "bg-orange-500",
+  scheduled: "bg-purple-500",
+  delivered: "bg-teal-500",
+  completed: "bg-green-500",
+};
+
+const leadStatusLabels: Record<string, string> = {
+  new: "New Lead",
+  contacted: "Contacted",
+  qualified: "Qualified",
+  converted: "Converted",
+  lost: "Lost",
+};
+
+const campaignStatusLabels: Record<string, string> = {
+  pending: "Pending",
+  active: "Active",
+  collecting: "Collecting Orders",
+  submitted: "Orders Submitted",
+  production: "In Production",
+  scheduled: "Delivery Scheduled",
+  delivered: "Delivered",
+  completed: "Completed",
+};
+
+function MetricCard({ 
+  title, 
+  value, 
+  icon: Icon, 
+  subtitle,
+  color = "primary"
+}: { 
+  title: string; 
+  value: string | number; 
+  icon: React.ElementType; 
+  subtitle?: string;
+  color?: string;
+}) {
+  return (
+    <Card className="hover-elevate" data-testid={`metric-${title.toLowerCase().replace(/\s+/g, '-')}`}>
+      <CardContent className="pt-6">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-sm text-muted-foreground">{title}</p>
+            <p className="text-2xl font-bold text-foreground">{value}</p>
+            {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+          </div>
+          <div className={`p-2 rounded-lg bg-${color}/10`}>
+            <Icon className={`w-5 h-5 text-${color}`} />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function LeadCard({ lead }: { lead: LeadPipelineItem }) {
+  return (
+    <Card className="hover-elevate" data-testid={`lead-card-${lead.id}`}>
+      <CardContent className="p-4 space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <h4 className="font-medium text-sm truncate">{lead.firstName} {lead.lastName}</h4>
+            <p className="text-xs text-muted-foreground truncate">{lead.organizationName}</p>
+          </div>
+          <Badge 
+            variant="secondary" 
+            className={`text-xs text-white ${leadStatusColors[lead.leadStatus] || 'bg-gray-500'}`}
+          >
+            {leadStatusLabels[lead.leadStatus] || lead.leadStatus}
+          </Badge>
+        </div>
+        <div className="space-y-1 text-xs text-muted-foreground">
+          <div className="flex items-center gap-1">
+            <Mail className="w-3 h-3" />
+            <span className="truncate">{lead.email}</span>
+          </div>
+          {lead.phone && (
+            <div className="flex items-center gap-1">
+              <Phone className="w-3 h-3" />
+              <span>{lead.phone}</span>
+            </div>
+          )}
+        </div>
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-muted-foreground">{lead.organizationType}</span>
+          <span className="text-muted-foreground">{lead.leadSource}</span>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function CampaignCard({ campaign }: { campaign: CampaignPipelineItem }) {
+  const goalAmount = parseFloat(campaign.goalAmount || "0");
+  const orderTotal = parseFloat(campaign.orderTotal || "0");
+  const progress = goalAmount > 0 ? Math.min((orderTotal / goalAmount) * 100, 100) : 0;
+
+  return (
+    <Card className="hover-elevate" data-testid={`campaign-card-${campaign.id}`}>
+      <CardContent className="p-4 space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <h4 className="font-medium text-sm truncate">{campaign.name}</h4>
+            <p className="text-xs text-muted-foreground truncate">{campaign.organizationName}</p>
+          </div>
+          <Badge 
+            variant="secondary" 
+            className={`text-xs text-white ${campaignStatusColors[campaign.status] || 'bg-gray-500'}`}
+          >
+            {campaignStatusLabels[campaign.status] || campaign.status}
+          </Badge>
+        </div>
+        
+        {goalAmount > 0 && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">Progress</span>
+              <span className="font-medium">${orderTotal.toFixed(0)} / ${goalAmount.toFixed(0)}</span>
+            </div>
+            <Progress value={progress} className="h-2" />
+          </div>
+        )}
+        
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <div className="flex items-center gap-1">
+            <Users className="w-3 h-3" />
+            <span>{campaign.participantCount || 0} participants</span>
+          </div>
+          {campaign.expectedDeliveryDate && (
+            <div className="flex items-center gap-1">
+              <Calendar className="w-3 h-3" />
+              <span>{new Date(campaign.expectedDeliveryDate).toLocaleDateString()}</span>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function Pipeline() {
+  const { data: metrics, isLoading: metricsLoading } = useQuery<PipelineMetrics>({
+    queryKey: ["/api/pipeline/metrics"],
+  });
+
+  const { data: leads, isLoading: leadsLoading } = useQuery<LeadPipelineItem[]>({
+    queryKey: ["/api/pipeline/leads"],
+  });
+
+  const { data: campaigns, isLoading: campaignsLoading } = useQuery<CampaignPipelineItem[]>({
+    queryKey: ["/api/pipeline/campaigns"],
+  });
+
+  // Group leads by status
+  const leadsByStatus = (leads || []).reduce((acc, lead) => {
+    const status = lead.leadStatus || "new";
+    if (!acc[status]) acc[status] = [];
+    acc[status].push(lead);
+    return acc;
+  }, {} as Record<string, LeadPipelineItem[]>);
+
+  // Group campaigns by status
+  const campaignsByStatus = (campaigns || []).reduce((acc, campaign) => {
+    const status = campaign.status || "pending";
+    if (!acc[status]) acc[status] = [];
+    acc[status].push(campaign);
+    return acc;
+  }, {} as Record<string, CampaignPipelineItem[]>);
+
+  const leadStatuses = ["new", "contacted", "qualified", "converted"];
+  const campaignStatuses = ["pending", "active", "collecting", "submitted", "production", "scheduled", "delivered", "completed"];
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16 gap-4">
+            <div className="flex items-center gap-3">
+              <Link href="/" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors" data-testid="link-back">
+                <ArrowLeft className="w-4 h-4" />
+                <span className="text-sm hidden sm:inline">Back to Workflow</span>
+              </Link>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
+                <span className="text-primary-foreground font-bold text-lg">PR</span>
+              </div>
+              <div className="hidden sm:block">
+                <h1 className="font-semibold text-foreground text-lg leading-tight">
+                  Pepperoni Rollers
+                </h1>
+                <p className="text-xs text-muted-foreground">
+                  Fundraiser Pipeline
+                </p>
+              </div>
+            </div>
+            <Link href="/forms">
+              <Button variant="outline" size="sm" className="gap-2" data-testid="button-new-lead">
+                New Lead
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="space-y-8">
+          <div className="space-y-2">
+            <h2 className="text-2xl font-bold text-foreground">Pipeline Dashboard</h2>
+            <p className="text-muted-foreground">
+              Track fundraisers across all stages from lead capture to completion
+            </p>
+          </div>
+
+          {/* Metrics Grid */}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <MetricCard
+              title="Organizations"
+              value={metrics?.totalOrganizations || 0}
+              icon={Building2}
+              subtitle="Total partners"
+            />
+            <MetricCard
+              title="Contacts"
+              value={metrics?.totalContacts || 0}
+              icon={Users}
+              subtitle="All leads"
+            />
+            <MetricCard
+              title="Active Campaigns"
+              value={metrics?.activeCampaigns || 0}
+              icon={Target}
+              subtitle="In progress"
+            />
+            <MetricCard
+              title="Revenue"
+              value={`$${(metrics?.totalRevenue || 0).toLocaleString()}`}
+              icon={DollarSign}
+              subtitle="Total orders"
+            />
+            <MetricCard
+              title="Pending Orders"
+              value={metrics?.pendingOrders || 0}
+              icon={Package}
+              subtitle="Awaiting action"
+            />
+            <MetricCard
+              title="Deliveries"
+              value={metrics?.scheduledDeliveries || 0}
+              icon={Truck}
+              subtitle="Scheduled"
+            />
+          </div>
+
+          {/* Pipeline Views */}
+          <Tabs defaultValue="leads" className="w-full">
+            <TabsList className="grid w-full grid-cols-2 md:w-auto md:inline-grid" data-testid="pipeline-tabs">
+              <TabsTrigger value="leads" className="gap-2">
+                <Users className="w-4 h-4" />
+                Lead Pipeline
+              </TabsTrigger>
+              <TabsTrigger value="campaigns" className="gap-2">
+                <Target className="w-4 h-4" />
+                Campaign Pipeline
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="leads" className="mt-6">
+              {leadsLoading ? (
+                <div className="text-center py-12 text-muted-foreground">Loading leads...</div>
+              ) : (
+                <div className="grid md:grid-cols-4 gap-4" data-testid="leads-pipeline">
+                  {leadStatuses.map((status) => (
+                    <div key={status} className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className={`w-3 h-3 rounded-full ${leadStatusColors[status]}`} />
+                          <h3 className="font-medium text-sm">{leadStatusLabels[status]}</h3>
+                        </div>
+                        <Badge variant="outline" className="text-xs">
+                          {(leadsByStatus[status] || []).length}
+                        </Badge>
+                      </div>
+                      <div className="space-y-2 min-h-32">
+                        {(leadsByStatus[status] || []).map((lead) => (
+                          <LeadCard key={lead.id} lead={lead} />
+                        ))}
+                        {(leadsByStatus[status] || []).length === 0 && (
+                          <div className="text-center py-8 text-xs text-muted-foreground border border-dashed rounded-lg">
+                            No leads
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="campaigns" className="mt-6">
+              {campaignsLoading ? (
+                <div className="text-center py-12 text-muted-foreground">Loading campaigns...</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <div className="inline-flex gap-4 min-w-full pb-4" data-testid="campaigns-pipeline">
+                    {campaignStatuses.map((status) => (
+                      <div key={status} className="w-64 flex-shrink-0 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className={`w-3 h-3 rounded-full ${campaignStatusColors[status]}`} />
+                            <h3 className="font-medium text-sm">{campaignStatusLabels[status]}</h3>
+                          </div>
+                          <Badge variant="outline" className="text-xs">
+                            {(campaignsByStatus[status] || []).length}
+                          </Badge>
+                        </div>
+                        <div className="space-y-2 min-h-32">
+                          {(campaignsByStatus[status] || []).map((campaign) => (
+                            <CampaignCard key={campaign.id} campaign={campaign} />
+                          ))}
+                          {(campaignsByStatus[status] || []).length === 0 && (
+                            <div className="text-center py-8 text-xs text-muted-foreground border border-dashed rounded-lg">
+                              No campaigns
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+
+          {/* Quick Stats */}
+          <div className="grid md:grid-cols-3 gap-6" data-testid="quick-stats">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Star className="w-4 h-4 text-primary" />
+                  Recent Feedback
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <div className="flex">
+                    {[1,2,3,4,5].map((s) => (
+                      <Star key={s} className={`w-4 h-4 ${s <= 4.5 ? 'fill-primary text-primary' : 'text-muted'}`} />
+                    ))}
+                  </div>
+                  <span className="text-sm font-medium">4.5 avg rating</span>
+                </div>
+                <p className="text-xs text-muted-foreground">Based on 4 feedback responses</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-primary" />
+                  Conversion Rate
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="text-2xl font-bold">43%</div>
+                <p className="text-xs text-muted-foreground">3 of 7 leads converted to campaigns</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-500" />
+                  Needs Attention
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="text-2xl font-bold">2</div>
+                <p className="text-xs text-muted-foreground">1 new lead, 1 follow-up required</p>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </main>
+
+      <footer className="border-t border-border mt-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <p className="text-center text-sm text-muted-foreground">
+            Pepperoni Rollers Fundraising Pipeline Dashboard
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}

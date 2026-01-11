@@ -312,26 +312,137 @@ export async function registerRoutes(
     }
   });
 
-  // Get products (sample products for now)
+  // Get products
   app.get("/api/products", async (req: Request, res: Response) => {
     try {
       const products = await storage.getProducts();
-      
-      // If no products exist, return sample products
-      if (products.length === 0) {
-        res.json([
-          { id: "prod-1", name: "Classic Pepperoni Roll", unitPrice: "3.50", fundraiserPrice: "3.50", description: "Our signature recipe", isActive: true },
-          { id: "prod-2", name: "Cheese Lovers Roll", unitPrice: "3.50", fundraiserPrice: "3.50", description: "Extra mozzarella", isActive: true },
-          { id: "prod-3", name: "Spicy Jalapeño Roll", unitPrice: "4.00", fundraiserPrice: "4.00", description: "With jalapeño kick", isActive: true },
-          { id: "prod-4", name: "Supreme Roll", unitPrice: "4.50", fundraiserPrice: "4.50", description: "Loaded with toppings", isActive: true },
-          { id: "prod-5", name: "Party Pack (12 rolls)", unitPrice: "36.00", fundraiserPrice: "36.00", description: "Perfect for gatherings", isActive: true },
-        ]);
-      } else {
-        res.json(products);
-      }
+      res.json(products);
     } catch (error) {
       console.error("Error fetching products:", error);
       res.status(500).json({ error: "Failed to fetch products" });
+    }
+  });
+
+  // Pipeline metrics
+  app.get("/api/pipeline/metrics", async (req: Request, res: Response) => {
+    try {
+      const organizations = await storage.getOrganizations();
+      const contacts = await storage.getContacts();
+      const campaigns = await storage.getCampaigns();
+      const orders = await storage.getOrders();
+      const deliveries = await storage.getDeliveries();
+
+      // Count active campaigns (not completed or pending)
+      const activeCampaigns = campaigns.filter(c => 
+        c.status && !['completed', 'pending'].includes(c.status)
+      ).length;
+
+      // Sum total revenue from orders
+      const totalRevenue = orders.reduce((sum, order) => {
+        return sum + parseFloat(order.total || "0");
+      }, 0);
+
+      // Count pending orders
+      const pendingOrders = orders.filter(o => 
+        o.status && ['submitted', 'draft'].includes(o.status)
+      ).length;
+
+      // Count scheduled deliveries
+      const scheduledDeliveries = deliveries.filter(d => 
+        d.status === 'scheduled'
+      ).length;
+
+      res.json({
+        totalOrganizations: organizations.length,
+        totalContacts: contacts.length,
+        activeCampaigns,
+        totalRevenue,
+        pendingOrders,
+        scheduledDeliveries,
+      });
+    } catch (error) {
+      console.error("Error fetching pipeline metrics:", error);
+      res.status(500).json({ error: "Failed to fetch metrics" });
+    }
+  });
+
+  // Pipeline leads view
+  app.get("/api/pipeline/leads", async (req: Request, res: Response) => {
+    try {
+      const contacts = await storage.getContacts();
+      const organizations = await storage.getOrganizations();
+
+      // Create org lookup map
+      const orgMap = new Map(organizations.map(o => [o.id, o]));
+
+      const leads = contacts.map(contact => {
+        const org = contact.organizationId ? orgMap.get(contact.organizationId) : null;
+        return {
+          id: contact.id,
+          firstName: contact.firstName,
+          lastName: contact.lastName,
+          email: contact.email,
+          phone: contact.phone,
+          organizationName: org?.name || "Unknown",
+          organizationType: org?.type || null,
+          leadStatus: contact.leadStatus || "new",
+          leadSource: contact.leadSource,
+          createdAt: contact.createdAt,
+        };
+      });
+
+      res.json(leads);
+    } catch (error) {
+      console.error("Error fetching pipeline leads:", error);
+      res.status(500).json({ error: "Failed to fetch leads" });
+    }
+  });
+
+  // Pipeline campaigns view
+  app.get("/api/pipeline/campaigns", async (req: Request, res: Response) => {
+    try {
+      const campaigns = await storage.getCampaigns();
+      const organizations = await storage.getOrganizations();
+      const contacts = await storage.getContacts();
+      const orders = await storage.getOrders();
+
+      // Create lookup maps
+      const orgMap = new Map(organizations.map(o => [o.id, o]));
+      const contactMap = new Map(contacts.map(c => [c.id, c]));
+      
+      // Get order totals by campaign
+      const orderTotalsByCampaign = orders.reduce((acc, order) => {
+        if (order.campaignId) {
+          const current = acc.get(order.campaignId) || 0;
+          acc.set(order.campaignId, current + parseFloat(order.total || "0"));
+        }
+        return acc;
+      }, new Map<string, number>());
+
+      const pipelineCampaigns = campaigns.map(campaign => {
+        const org = campaign.organizationId ? orgMap.get(campaign.organizationId) : null;
+        const contact = campaign.contactId ? contactMap.get(campaign.contactId) : null;
+        const orderTotal = orderTotalsByCampaign.get(campaign.id) || 0;
+
+        return {
+          id: campaign.id,
+          name: campaign.name,
+          organizationName: org?.name || "Unknown",
+          contactName: contact ? `${contact.firstName} ${contact.lastName}` : "Unknown",
+          status: campaign.status || "pending",
+          goalAmount: campaign.goalAmount,
+          orderTotal: orderTotal.toFixed(2),
+          participantCount: campaign.participantCount,
+          startDate: campaign.startDate,
+          endDate: campaign.endDate,
+          expectedDeliveryDate: campaign.expectedDeliveryDate,
+        };
+      });
+
+      res.json(pipelineCampaigns);
+    } catch (error) {
+      console.error("Error fetching pipeline campaigns:", error);
+      res.status(500).json({ error: "Failed to fetch campaigns" });
     }
   });
 
