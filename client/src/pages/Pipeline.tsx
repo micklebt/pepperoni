@@ -740,15 +740,15 @@ export default function Pipeline() {
               </Link>
             </div>
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
-                <span className="text-primary-foreground font-bold text-lg">PR</span>
+              <div className="w-12 h-12 bg-gradient-to-br from-primary to-orange-600 rounded-xl flex items-center justify-center shadow-md">
+                <span className="text-primary-foreground font-bold text-xl">PR</span>
               </div>
-              <div className="hidden sm:block">
-                <h1 className="font-semibold text-foreground text-lg leading-tight">
+              <div>
+                <h1 className="font-bold text-foreground text-lg sm:text-xl leading-tight">
                   Pepperoni Rollers
                 </h1>
-                <p className="text-xs text-muted-foreground">
-                  Fundraiser Pipeline
+                <p className="text-xs text-primary font-medium hidden sm:block">
+                  Let's Fundraise Together
                 </p>
               </div>
             </div>
@@ -791,9 +791,14 @@ export default function Pipeline() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="space-y-8">
           <div className="space-y-2">
-            <h2 className="text-2xl font-bold text-foreground">Pipeline Dashboard</h2>
+            <div className="flex items-center gap-3">
+              <h2 className="text-2xl font-bold text-foreground">Fundraiser Pipeline</h2>
+              <Badge className="bg-primary/10 text-primary border-primary/20">
+                New Philadelphia, OH
+              </Badge>
+            </div>
             <p className="text-muted-foreground">
-              Track fundraisers across all stages. Click cards to view details, right-click for quick actions.
+              Helping groups achieve their financial goals with delicious, simple fundraising. Track leads and campaigns across all stages.
             </p>
           </div>
 
@@ -1566,11 +1571,23 @@ export default function Pipeline() {
         </div>
       </main>
 
-      <footer className="border-t border-border mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <p className="text-center text-sm text-muted-foreground">
-            Pepperoni Rollers Fundraising Pipeline Dashboard
-          </p>
+      <footer className="border-t border-border mt-12 bg-muted/30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-gradient-to-br from-primary to-orange-600 rounded-lg flex items-center justify-center">
+                <span className="text-primary-foreground font-bold">PR</span>
+              </div>
+              <div>
+                <p className="font-semibold text-foreground">Pepperoni Rollers</p>
+                <p className="text-xs text-muted-foreground">220 1st Dr NE, New Philadelphia, OH 44663</p>
+              </div>
+            </div>
+            <div className="text-center sm:text-right">
+              <p className="text-sm text-primary font-medium">Let's Fundraise Together</p>
+              <p className="text-xs text-muted-foreground">Delicious, simple, risk-free fundraising</p>
+            </div>
+          </div>
         </div>
       </footer>
 
