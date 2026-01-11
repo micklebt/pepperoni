@@ -19,7 +19,11 @@ import {
   Users,
   Trophy,
   Quote,
-  Sparkles
+  Sparkles,
+  Phone,
+  Mail,
+  Globe,
+  Star
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -243,19 +247,48 @@ export default function Home() {
 
       <footer className="border-t border-border mt-12 bg-muted/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-primary to-orange-600 rounded-lg flex items-center justify-center">
-                <span className="text-primary-foreground font-bold">PR</span>
+          <div className="grid sm:grid-cols-3 gap-6">
+            {/* Brand */}
+            <div className="flex items-center gap-3 sm:col-span-1">
+              <div className="w-12 h-12 bg-gradient-to-br from-primary to-orange-600 rounded-lg flex items-center justify-center shadow-md">
+                <span className="text-primary-foreground font-bold text-lg">PR</span>
               </div>
               <div>
-                <p className="font-semibold text-foreground">Pepperoni Rollers</p>
-                <p className="text-xs text-muted-foreground">220 1st Dr NE, New Philadelphia, OH 44663</p>
+                <p className="font-bold text-foreground">Pepperoni Rollers</p>
+                <div className="flex items-center gap-1 mt-1">
+                  <div className="flex">
+                    {[1,2,3,4,5].map((i) => (
+                      <Star key={i} className="w-3 h-3 fill-primary text-primary" />
+                    ))}
+                  </div>
+                  <span className="text-xs text-muted-foreground">100% recommend (71 reviews)</span>
+                </div>
               </div>
             </div>
+            
+            {/* Contact */}
+            <div className="space-y-2 text-sm">
+              <p className="text-xs text-muted-foreground">220 1st Dr NE, New Philadelphia, OH 44663</p>
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Phone className="w-3 h-3" />
+                <a href="tel:3304406616" className="hover:text-primary transition-colors">(330) 440-6616</a>
+              </div>
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Mail className="w-3 h-3" />
+                <a href="mailto:parker@pepperonirollers.com" className="hover:text-primary transition-colors">parker@pepperonirollers.com</a>
+              </div>
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Globe className="w-3 h-3" />
+                <a href="https://pepperonirollers.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">pepperonirollers.com</a>
+              </div>
+            </div>
+            
+            {/* Tagline */}
             <div className="text-center sm:text-right">
               <p className="text-sm text-primary font-medium">Let's Fundraise Together</p>
-              <p className="text-xs text-muted-foreground">Delicious, simple, risk-free fundraising</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                A simple fundraising program with a handmade product your customers actually want to buy!
+              </p>
             </div>
           </div>
         </div>
