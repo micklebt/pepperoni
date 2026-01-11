@@ -110,18 +110,28 @@ export function CommunicationComposer({
 
   useEffect(() => {
     if (open) {
-      setSelectedContactId(preselectedContactId || "");
-      setSelectedOrganizationId(preselectedOrganizationId || "");
       setSelectedCampaignId(preselectedCampaignId || "");
+      
       if (preselectedContactId) {
+        setSelectedContactId(preselectedContactId);
         setRecipientType("contact");
+      } else if (preselectedCampaignId && campaigns) {
+        const campaign = campaigns.find(c => c.id === preselectedCampaignId);
+        if (campaign?.contactId) {
+          setSelectedContactId(campaign.contactId);
+          setRecipientType("contact");
+        }
       } else if (preselectedOrganizationId) {
+        setSelectedOrganizationId(preselectedOrganizationId);
         setRecipientType("organization");
+      } else {
+        setSelectedContactId("");
+        setSelectedOrganizationId("");
       }
     } else {
       resetForm();
     }
-  }, [open, preselectedContactId, preselectedOrganizationId, preselectedCampaignId]);
+  }, [open, preselectedContactId, preselectedOrganizationId, preselectedCampaignId, campaigns]);
 
   const selectedTemplate = useMemo(() => {
     return communicationTemplates.find(t => t.id === selectedTemplateId);
