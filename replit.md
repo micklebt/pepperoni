@@ -4,6 +4,31 @@
 
 This is a fundraising workflow management application for Pepperoni Rollers, a food-based fundraising business. The application provides visualization and documentation of the complete order-to-delivery workflow, including flowcharts, swim lane diagrams, and tech stack recommendations. The system is designed to help operations managers track customer contacts, orders, production, and delivery processes.
 
+## Recent Changes (January 2026)
+
+### Pipeline Dashboard Enhancement
+- Added interactive pipeline dashboard with drill-down capabilities
+- Click on lead/campaign cards to open detail drawer with tabbed views (Overview, Orders, Communications)
+- Right-click context menus for quick actions (status changes, edit, delete)
+- Full CRUD operations for all entities through modal dialogs
+
+### Key Components
+- `EntityDetailDrawer`: Slide-out drawer for viewing entity details with related data
+- `EntityContextMenu`: Right-click menu with status changes and actions
+- `EntityFormDialog`: Modal forms for creating/editing contacts, campaigns, organizations
+- `DeleteConfirmDialog`: Confirmation dialog for delete operations
+
+### API Endpoints Added
+- `POST /api/campaigns`: Create new campaign
+- `GET /api/orders/campaign/:campaignId`: Get orders by campaign
+- Full CRUD routes for organizations, contacts, campaigns, orders, deliveries, feedback, communications
+
+### Cache Invalidation Pattern
+Mutations invalidate these query keys to refresh the pipeline:
+- `/api/pipeline/metrics`
+- `/api/pipeline/leads`
+- `/api/pipeline/campaigns`
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
