@@ -119,7 +119,7 @@ export default function Home() {
             <p className="text-sm text-muted-foreground max-w-xl mx-auto">
               We've created responsive web forms for the fundraising workflow. Preview the Lead Inquiry, Order Collection, Delivery Scheduling, and Feedback forms.
             </p>
-            <Link href="/forms">
+            <Link href="/forms" asChild>
               <Button className="gap-2" data-testid="button-view-forms">
                 View Forms Demo
                 <ArrowRight className="w-4 h-4" />

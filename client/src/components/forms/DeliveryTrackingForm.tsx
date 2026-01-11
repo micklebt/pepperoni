@@ -53,7 +53,7 @@ const deliveryStatuses = [
   { value: "in_transit", label: "In Transit", icon: Truck, color: "bg-amber-500" },
   { value: "delivered", label: "Delivered", icon: Package, color: "bg-green-500" },
   { value: "confirmed", label: "Confirmed", icon: CheckCircle2, color: "bg-primary" },
-  { value: "issue", label: "Issue Reported", icon: AlertCircle, color: "bg-destructive" },
+  { value: "issue_reported", label: "Issue Reported", icon: AlertCircle, color: "bg-destructive" },
 ];
 
 export function DeliveryTrackingForm() {

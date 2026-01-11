@@ -31,11 +31,9 @@ export default function Forms() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 gap-4">
             <div className="flex items-center gap-3">
-              <Link href="/">
-                <a className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors" data-testid="link-back">
-                  <ArrowLeft className="w-4 h-4" />
-                  <span className="text-sm hidden sm:inline">Back to Workflow</span>
-                </a>
+              <Link href="/" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors" data-testid="link-back">
+                <ArrowLeft className="w-4 h-4" />
+                <span className="text-sm hidden sm:inline">Back to Workflow</span>
               </Link>
             </div>
             <div className="flex items-center gap-3">

@@ -1,8 +1,70 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertContactSchema, insertOrganizationSchema, insertOrderSchema, insertDeliverySchema, insertFeedbackSchema } from "@shared/schema";
 import { z } from "zod";
+
+// Validation schemas for incoming requests
+const leadInquirySchema = z.object({
+  organizationName: z.string().min(2, "Organization name is required"),
+  organizationType: z.string().min(1, "Organization type is required"),
+  address: z.string().optional().nullable(),
+  city: z.string().min(2, "City is required"),
+  state: z.string().min(2, "State is required"),
+  zipCode: z.string().min(5, "Zip code is required"),
+  firstName: z.string().min(2, "First name is required"),
+  lastName: z.string().min(2, "Last name is required"),
+  email: z.string().email("Valid email is required"),
+  phone: z.string().optional().nullable(),
+  role: z.string().optional().nullable(),
+  fundraiserGoal: z.string().optional().nullable(),
+  participantCount: z.string().optional().nullable(),
+  preferredStartDate: z.string().optional().nullable(),
+  additionalNotes: z.string().optional().nullable(),
+  leadSource: z.string().optional().nullable(),
+});
+
+const orderLineItemSchema = z.object({
+  productId: z.string(),
+  productName: z.string(),
+  quantity: z.number().min(0),
+  unitPrice: z.number().min(0),
+  participantName: z.string().optional().nullable(),
+});
+
+const orderSchema = z.object({
+  campaignId: z.string().optional().nullable(),
+  organizationName: z.string().min(2, "Organization name is required"),
+  contactName: z.string().min(2, "Contact name is required"),
+  contactEmail: z.string().email("Valid email is required"),
+  contactPhone: z.string().optional().nullable(),
+  items: z.array(orderLineItemSchema),
+  notes: z.string().optional().nullable(),
+});
+
+const deliverySchema = z.object({
+  orderId: z.string().min(1, "Order ID is required"),
+  status: z.enum(["scheduled", "in_transit", "delivered", "confirmed", "issue_reported"]).default("scheduled"),
+  scheduledDate: z.string().min(1, "Delivery date is required"),
+  timeWindow: z.string().min(1, "Time window is required"),
+  deliveryAddress: z.string().min(5, "Delivery address is required"),
+  deliveryCity: z.string().min(2, "City is required"),
+  deliveryState: z.string().min(2, "State is required"),
+  deliveryZip: z.string().min(5, "Zip code is required"),
+  driverName: z.string().optional().nullable(),
+  driverPhone: z.string().optional().nullable(),
+  notes: z.string().optional().nullable(),
+});
+
+const feedbackSchema = z.object({
+  campaignId: z.string().optional().nullable(),
+  contactId: z.string().optional().nullable(),
+  overallRating: z.number().min(1).max(5),
+  productQuality: z.number().min(0).max(5).optional(),
+  deliveryExperience: z.number().min(0).max(5).optional(),
+  wouldRecommend: z.boolean().default(false),
+  comments: z.string().optional().nullable(),
+  issues: z.string().optional().nullable(),
+});
 
 export async function registerRoutes(
   httpServer: Server,
@@ -12,7 +74,16 @@ export async function registerRoutes(
   // Lead Inquiry endpoint - creates organization and contact together
   app.post("/api/leads", async (req: Request, res: Response) => {
     try {
-      const data = req.body;
+      const parseResult = leadInquirySchema.safeParse(req.body);
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: parseResult.error.flatten() 
+        });
+      }
+      
+      const data = parseResult.data;
       
       // Create organization first
       const organization = await storage.createOrganization({
@@ -25,6 +96,12 @@ export async function registerRoutes(
         notes: data.additionalNotes || null,
       });
       
+      // Build notes from goal info
+      const goalInfo = [];
+      if (data.fundraiserGoal) goalInfo.push(`Goal: $${data.fundraiserGoal}`);
+      if (data.participantCount) goalInfo.push(`Participants: ${data.participantCount}`);
+      if (data.preferredStartDate) goalInfo.push(`Preferred Start: ${data.preferredStartDate}`);
+      
       // Create contact linked to organization
       const contact = await storage.createContact({
         organizationId: organization.id,
@@ -36,7 +113,7 @@ export async function registerRoutes(
         isPrimary: true,
         leadStatus: "new",
         leadSource: data.leadSource || "Web Form",
-        notes: `Goal: $${data.fundraiserGoal || 'Not specified'}, Participants: ${data.participantCount || 'Not specified'}, Preferred Start: ${data.preferredStartDate || 'Not specified'}`,
+        notes: goalInfo.length > 0 ? goalInfo.join(", ") : null,
       });
       
       res.status(201).json({ 
@@ -53,42 +130,54 @@ export async function registerRoutes(
   // Orders endpoint
   app.post("/api/orders", async (req: Request, res: Response) => {
     try {
-      const data = req.body;
+      const parseResult = orderSchema.safeParse(req.body);
       
-      // Calculate totals
-      const items = data.items || [];
-      const subtotal = items.reduce((sum: number, item: any) => sum + (item.quantity * item.unitPrice), 0);
-      const tax = subtotal * 0.06;
-      const total = subtotal + tax;
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: parseResult.error.flatten() 
+        });
+      }
+      
+      const data = parseResult.data;
+      
+      // Filter items with quantity > 0
+      const validItems = data.items.filter(item => item.quantity > 0);
+      
+      if (validItems.length === 0) {
+        return res.status(400).json({ error: "At least one item must have quantity > 0" });
+      }
+      
+      // Calculate totals as numbers first
+      const subtotalNum = validItems.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+      const taxNum = subtotalNum * 0.06;
+      const totalNum = subtotalNum + taxNum;
       
       // Generate order number
       const orderNumber = `ORD-${Date.now().toString(36).toUpperCase()}`;
       
-      // Create order
+      // Create order with string values for decimal columns
       const order = await storage.createOrder({
         campaignId: data.campaignId || null,
         orderNumber,
         status: "submitted",
-        subtotal: subtotal.toString(),
-        tax: tax.toString(),
-        total: total.toString(),
+        subtotal: subtotalNum.toFixed(2),
+        tax: taxNum.toFixed(2),
+        total: totalNum.toFixed(2),
         submittedAt: new Date(),
-        notes: `Contact: ${data.contactName} (${data.contactEmail}), Org: ${data.organizationName}. ${data.notes || ''}`,
+        notes: `Contact: ${data.contactName} (${data.contactEmail}), Org: ${data.organizationName}. ${data.notes || ''}`.trim(),
       });
       
-      // Create line items
-      for (const item of items) {
-        if (item.quantity > 0) {
-          await storage.createOrderLineItem({
-            orderId: order.id,
-            productId: item.productId,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice.toString(),
-            lineTotal: (item.quantity * item.unitPrice).toString(),
-            participantName: item.participantName || null,
-          });
-        }
-      }
+      // Store line item details in order notes for demo (products table not seeded)
+      // In production, you would create actual line items with foreign keys to products
+      const lineItemNotes = validItems.map(item => 
+        `${item.productName} x${item.quantity} @ $${item.unitPrice.toFixed(2)}`
+      ).join("; ");
+      
+      // Update order notes with line items
+      await storage.updateOrder(order.id, {
+        notes: `Contact: ${data.contactName} (${data.contactEmail}), Org: ${data.organizationName}. Items: ${lineItemNotes}. ${data.notes || ''}`.trim(),
+      });
       
       res.status(201).json({ 
         success: true, 
@@ -104,12 +193,24 @@ export async function registerRoutes(
   // Deliveries endpoint
   app.post("/api/deliveries", async (req: Request, res: Response) => {
     try {
-      const data = req.body;
+      const parseResult = deliverySchema.safeParse(req.body);
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: parseResult.error.flatten() 
+        });
+      }
+      
+      const data = parseResult.data;
+      
+      // Parse date string to Date object
+      const scheduledDate = data.scheduledDate ? new Date(data.scheduledDate) : null;
       
       const delivery = await storage.createDelivery({
         orderId: data.orderId,
-        status: data.status || "scheduled",
-        scheduledDate: data.scheduledDate ? new Date(data.scheduledDate) : null,
+        status: data.status,
+        scheduledDate,
         scheduledTimeWindow: data.timeWindow || null,
         deliveryAddress: data.deliveryAddress,
         deliveryCity: data.deliveryCity,
@@ -133,7 +234,16 @@ export async function registerRoutes(
   // Feedback endpoint
   app.post("/api/feedback", async (req: Request, res: Response) => {
     try {
-      const data = req.body;
+      const parseResult = feedbackSchema.safeParse(req.body);
+      
+      if (!parseResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: parseResult.error.flatten() 
+        });
+      }
+      
+      const data = parseResult.data;
       
       const feedback = await storage.createFeedback({
         campaignId: data.campaignId || null,
@@ -142,7 +252,7 @@ export async function registerRoutes(
         productQuality: data.productQuality || null,
         deliveryExperience: data.deliveryExperience || null,
         overallSatisfaction: data.overallRating,
-        wouldRecommend: data.wouldRecommend || false,
+        wouldRecommend: data.wouldRecommend,
         comments: data.comments || null,
         issues: data.issues || null,
         followUpRequired: (data.issues && data.issues.length > 0) || false,
