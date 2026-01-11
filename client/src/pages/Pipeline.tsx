@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -32,6 +34,7 @@ import {
   DollarSign,
   ArrowLeft,
   ChevronRight,
+  ChevronDown,
   Phone,
   Mail,
   Star,
@@ -45,7 +48,8 @@ import {
   X,
   ArrowUpDown,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Filter
 } from "lucide-react";
 import { EntityDetailDrawer } from "@/components/pipeline/EntityDetailDrawer";
 import { EntityContextMenu } from "@/components/pipeline/EntityContextMenu";
@@ -436,7 +440,7 @@ export default function Pipeline() {
   });
   const [campaignFilters, setCampaignFilters] = useState({
     search: "",
-    status: "all",
+    selectedStatuses: ["pending", "active", "collecting", "submitted", "production", "scheduled", "delivered"] as string[],
   });
 
   // Sort state for leads table
@@ -641,7 +645,8 @@ export default function Pipeline() {
         campaign.name.toLowerCase().includes(campaignFilters.search.toLowerCase()) ||
         campaign.organizationName.toLowerCase().includes(campaignFilters.search.toLowerCase()) ||
         campaign.contactName.toLowerCase().includes(campaignFilters.search.toLowerCase());
-      const matchesStatus = campaignFilters.status === "all" || campaign.status === campaignFilters.status;
+      const matchesStatus = campaignFilters.selectedStatuses.length === 0 || 
+        campaignFilters.selectedStatuses.includes(campaign.status);
       return matchesSearch && matchesStatus;
     });
 
@@ -1158,20 +1163,78 @@ export default function Pipeline() {
                       </Button>
                     )}
                   </div>
-                  <Select
-                    value={campaignFilters.status}
-                    onValueChange={(value) => setCampaignFilters(f => ({ ...f, status: value }))}
-                  >
-                    <SelectTrigger className="w-36" data-testid="select-campaign-status-filter">
-                      <SelectValue placeholder="Status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Statuses</SelectItem>
-                      {campaignStatuses.map(s => (
-                        <SelectItem key={s} value={s}>{campaignStatusLabels[s]}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button 
+                        variant="outline" 
+                        className="w-44 justify-between gap-2"
+                        data-testid="button-campaign-status-filter"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Filter className="h-4 w-4" />
+                          <span>
+                            {campaignFilters.selectedStatuses.length === campaignStatuses.length 
+                              ? "All Statuses" 
+                              : campaignFilters.selectedStatuses.length === 0
+                                ? "None Selected"
+                                : `${campaignFilters.selectedStatuses.length} Selected`}
+                          </span>
+                        </div>
+                        <ChevronDown className="h-4 w-4 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-56 p-2" align="start">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between pb-2 border-b">
+                          <span className="text-sm font-medium">Filter by Status</span>
+                          <div className="flex gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 text-xs px-2"
+                              onClick={() => setCampaignFilters(f => ({ ...f, selectedStatuses: [...campaignStatuses] }))}
+                              data-testid="button-select-all-statuses"
+                            >
+                              All
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 text-xs px-2"
+                              onClick={() => setCampaignFilters(f => ({ ...f, selectedStatuses: [] }))}
+                              data-testid="button-clear-all-statuses"
+                            >
+                              None
+                            </Button>
+                          </div>
+                        </div>
+                        {campaignStatuses.map(status => (
+                          <div key={status} className="flex items-center gap-2">
+                            <Checkbox
+                              id={`status-${status}`}
+                              checked={campaignFilters.selectedStatuses.includes(status)}
+                              onCheckedChange={(checked) => {
+                                setCampaignFilters(f => ({
+                                  ...f,
+                                  selectedStatuses: checked
+                                    ? [...f.selectedStatuses, status]
+                                    : f.selectedStatuses.filter(s => s !== status)
+                                }));
+                              }}
+                              data-testid={`checkbox-status-${status}`}
+                            />
+                            <label
+                              htmlFor={`status-${status}`}
+                              className="flex items-center gap-2 text-sm cursor-pointer flex-1"
+                            >
+                              <div className={`w-2 h-2 rounded-full ${campaignStatusColors[status]}`} />
+                              {campaignStatusLabels[status]}
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-muted-foreground">{filteredCampaigns.length} campaigns</span>
@@ -1203,10 +1266,13 @@ export default function Pipeline() {
               ) : viewMode === "cards" ? (
                 <div className="overflow-x-auto">
                   <div className="inline-flex gap-4 min-w-full pb-4" data-testid="campaigns-pipeline">
-                    {campaignStatuses.map((status) => {
-                      const statusCampaigns = campaignFilters.status === "all"
-                        ? (campaignsByStatus[status] || []).filter(c => filteredCampaigns.some(fc => fc.id === c.id))
-                        : filteredCampaigns.filter(c => c.status === status);
+                    {campaignStatuses.filter(status => 
+                      campaignFilters.selectedStatuses.length === 0 || 
+                      campaignFilters.selectedStatuses.includes(status)
+                    ).map((status) => {
+                      const statusCampaigns = (campaignsByStatus[status] || []).filter(c => 
+                        filteredCampaigns.some(fc => fc.id === c.id)
+                      );
                       return (
                         <div key={status} className="w-64 flex-shrink-0 space-y-3">
                           <div className="flex items-center justify-between">
