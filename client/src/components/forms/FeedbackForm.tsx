@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
+import { useDevMode } from "@/contexts/DevModeContext";
 import { apiRequest } from "@/lib/queryClient";
 import { 
   Star, 
@@ -19,7 +20,7 @@ import {
   Sparkles
 } from "lucide-react";
 
-const formSchema = z.object({
+const productionSchema = z.object({
   overallRating: z.number().min(1, "Please select an overall rating").max(5),
   productQuality: z.number().min(1).max(5),
   deliveryExperience: z.number().min(1).max(5),
@@ -28,7 +29,18 @@ const formSchema = z.object({
   issues: z.string().optional(),
 });
 
-type FormData = z.infer<typeof formSchema>;
+const devSchema = z.object({
+  overallRating: z.number().min(0).max(5).optional(),
+  productQuality: z.number().min(0).max(5).optional(),
+  deliveryExperience: z.number().min(0).max(5).optional(),
+  wouldRecommend: z.boolean().optional(),
+  comments: z.string().optional(),
+  issues: z.string().optional(),
+});
+
+type ProductionFormData = z.infer<typeof productionSchema>;
+type DevFormData = z.infer<typeof devSchema>;
+type FormData = ProductionFormData | DevFormData;
 
 function StarRating({ 
   value, 
@@ -80,9 +92,12 @@ function StarRating({
 export function FeedbackForm() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const { toast } = useToast();
+  const { devModeState, getSampleData } = useDevMode();
+
+  const schema = devModeState.enabled ? devSchema : productionSchema;
 
   const form = useForm<FormData>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       overallRating: 0,
       productQuality: 0,
@@ -92,6 +107,15 @@ export function FeedbackForm() {
       issues: "",
     },
   });
+
+  useEffect(() => {
+    if (devModeState.enabled && devModeState.selectedPreset) {
+      const sampleData = getSampleData('feedback');
+      if (sampleData) {
+        form.reset(sampleData);
+      }
+    }
+  }, [devModeState.selectedPreset, devModeState.enabled, form, getSampleData]);
 
   const submitMutation = useMutation({
     mutationFn: async (data: FormData) => {
@@ -136,7 +160,7 @@ export function FeedbackForm() {
               <Star
                 key={star}
                 className={`w-6 h-6 ${
-                  star <= form.getValues("overallRating")
+                  star <= (form.getValues("overallRating") || 0)
                     ? "fill-primary text-primary"
                     : "fill-muted text-muted"
                 }`}
@@ -173,9 +197,9 @@ export function FeedbackForm() {
               render={({ field }) => (
                 <FormItem>
                   <StarRating
-                    value={field.value}
+                    value={field.value || 0}
                     onChange={field.onChange}
-                    label="Overall Experience *"
+                    label={devModeState.enabled ? "Overall Experience" : "Overall Experience *"}
                   />
                   <FormMessage />
                 </FormItem>
@@ -189,7 +213,7 @@ export function FeedbackForm() {
                 render={({ field }) => (
                   <FormItem>
                     <StarRating
-                      value={field.value}
+                      value={field.value || 0}
                       onChange={field.onChange}
                       label="Product Quality"
                     />
@@ -204,7 +228,7 @@ export function FeedbackForm() {
                 render={({ field }) => (
                   <FormItem>
                     <StarRating
-                      value={field.value}
+                      value={field.value || 0}
                       onChange={field.onChange}
                       label="Delivery Experience"
                     />
@@ -221,7 +245,7 @@ export function FeedbackForm() {
                 <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-lg border border-border p-4 hover-elevate">
                   <FormControl>
                     <Checkbox
-                      checked={field.value}
+                      checked={field.value || false}
                       onCheckedChange={field.onChange}
                       data-testid="checkbox-recommend"
                     />

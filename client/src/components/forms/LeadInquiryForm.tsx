@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -14,6 +14,7 @@ import { Progress } from "@/components/ui/progress";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { useDevMode, sampleDataPresets } from "@/contexts/DevModeContext";
 import { 
   Building2, 
   User, 
@@ -29,7 +30,7 @@ import {
   MapPin
 } from "lucide-react";
 
-const formSchema = z.object({
+const normalFormSchema = z.object({
   // Organization Info
   organizationName: z.string().min(2, "Organization name is required"),
   organizationType: z.string().min(1, "Please select an organization type"),
@@ -53,7 +54,31 @@ const formSchema = z.object({
   leadSource: z.string().optional(),
 });
 
-type FormData = z.infer<typeof formSchema>;
+const devModeFormSchema = z.object({
+  // Organization Info
+  organizationName: z.string().optional(),
+  organizationType: z.string().optional(),
+  address: z.string().optional(),
+  city: z.string().optional(),
+  state: z.string().optional(),
+  zipCode: z.string().optional(),
+  
+  // Contact Info
+  firstName: z.string().optional(),
+  lastName: z.string().optional(),
+  email: z.string().optional(),
+  phone: z.string().optional(),
+  role: z.string().optional(),
+  
+  // Fundraiser Goals
+  fundraiserGoal: z.string().optional(),
+  participantCount: z.string().optional(),
+  preferredStartDate: z.string().optional(),
+  additionalNotes: z.string().optional(),
+  leadSource: z.string().optional(),
+});
+
+type FormData = z.infer<typeof normalFormSchema>;
 
 const steps = [
   { id: 1, name: "Organization", icon: Building2, description: "Tell us about your group" },
@@ -92,9 +117,12 @@ const leadSources = [
 ];
 
 export function LeadInquiryForm() {
+  const { devModeState, selectPreset, getSampleData } = useDevMode();
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const { toast } = useToast();
+
+  const formSchema = devModeState.enabled ? devModeFormSchema : normalFormSchema;
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -117,6 +145,16 @@ export function LeadInquiryForm() {
       leadSource: "",
     },
   });
+
+  // Populate form when preset is selected
+  useEffect(() => {
+    if (devModeState.enabled && devModeState.selectedPreset) {
+      const sampleData = getSampleData('leadInquiry');
+      if (sampleData) {
+        form.reset(sampleData);
+      }
+    }
+  }, [devModeState.selectedPreset, devModeState.enabled, form, getSampleData]);
 
   const submitMutation = useMutation({
     mutationFn: async (data: FormData) => {
@@ -142,6 +180,14 @@ export function LeadInquiryForm() {
   const progress = (currentStep / steps.length) * 100;
 
   const nextStep = async () => {
+    // Skip validation in dev mode
+    if (devModeState.enabled) {
+      if (currentStep < steps.length) {
+        setCurrentStep(currentStep + 1);
+      }
+      return;
+    }
+
     let fieldsToValidate: (keyof FormData)[] = [];
     
     if (currentStep === 1) {
@@ -205,6 +251,30 @@ export function LeadInquiryForm() {
           </div>
         </div>
 
+        {devModeState.enabled && (
+          <div className="p-3 bg-primary/5 rounded-lg border border-primary/20 space-y-3">
+            <div className="flex items-center gap-2">
+              <Badge variant="secondary" className="text-xs">Dev Mode</Badge>
+              <span className="text-sm text-muted-foreground">Load sample data to test the form</span>
+            </div>
+            <Select 
+              value={devModeState.selectedPreset} 
+              onValueChange={(value) => selectPreset(value, 'leadInquiry')}
+            >
+              <SelectTrigger className="w-full" data-testid="select-dev-preset">
+                <SelectValue placeholder="Select a preset..." />
+              </SelectTrigger>
+              <SelectContent>
+                {sampleDataPresets.leadInquiry.map((preset) => (
+                  <SelectItem key={preset.id} value={preset.id}>
+                    {preset.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
         <div className="space-y-3">
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">Step {currentStep} of {steps.length}</span>
@@ -264,7 +334,7 @@ export function LeadInquiryForm() {
                   name="organizationName"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Organization Name *</FormLabel>
+                      <FormLabel>Organization Name {!devModeState.enabled && '*'}</FormLabel>
                       <FormControl>
                         <Input 
                           placeholder="e.g., Lincoln Elementary PTA" 
@@ -282,7 +352,7 @@ export function LeadInquiryForm() {
                   name="organizationType"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Organization Type *</FormLabel>
+                      <FormLabel>Organization Type {!devModeState.enabled && '*'}</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger data-testid="select-organization-type">
@@ -326,7 +396,7 @@ export function LeadInquiryForm() {
                     name="city"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>City *</FormLabel>
+                        <FormLabel>City {!devModeState.enabled && '*'}</FormLabel>
                         <FormControl>
                           <Input 
                             placeholder="City" 
@@ -344,7 +414,7 @@ export function LeadInquiryForm() {
                     name="state"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>State *</FormLabel>
+                        <FormLabel>State {!devModeState.enabled && '*'}</FormLabel>
                         <FormControl>
                           <Input 
                             placeholder="WV" 
@@ -362,7 +432,7 @@ export function LeadInquiryForm() {
                     name="zipCode"
                     render={({ field }) => (
                       <FormItem className="col-span-2 md:col-span-1">
-                        <FormLabel>Zip Code *</FormLabel>
+                        <FormLabel>Zip Code {!devModeState.enabled && '*'}</FormLabel>
                         <FormControl>
                           <Input 
                             placeholder="26501" 
@@ -391,7 +461,7 @@ export function LeadInquiryForm() {
                     name="firstName"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>First Name *</FormLabel>
+                        <FormLabel>First Name {!devModeState.enabled && '*'}</FormLabel>
                         <FormControl>
                           <Input 
                             placeholder="John" 
@@ -409,7 +479,7 @@ export function LeadInquiryForm() {
                     name="lastName"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Last Name *</FormLabel>
+                        <FormLabel>Last Name {!devModeState.enabled && '*'}</FormLabel>
                         <FormControl>
                           <Input 
                             placeholder="Smith" 
@@ -428,7 +498,7 @@ export function LeadInquiryForm() {
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Email Address *</FormLabel>
+                      <FormLabel>Email Address {!devModeState.enabled && '*'}</FormLabel>
                       <FormControl>
                         <div className="relative">
                           <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />

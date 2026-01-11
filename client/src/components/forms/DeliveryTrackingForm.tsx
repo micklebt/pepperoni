@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -13,6 +13,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { useDevMode } from "@/contexts/DevModeContext";
 import { 
   Truck, 
   MapPin, 
@@ -25,20 +26,22 @@ import {
   AlertCircle
 } from "lucide-react";
 
-const formSchema = z.object({
-  orderId: z.string().min(1, "Order ID is required"),
-  scheduledDate: z.string().min(1, "Delivery date is required"),
-  timeWindow: z.string().min(1, "Time window is required"),
-  deliveryAddress: z.string().min(5, "Delivery address is required"),
-  deliveryCity: z.string().min(2, "City is required"),
-  deliveryState: z.string().min(2, "State is required"),
-  deliveryZip: z.string().min(5, "Zip code is required"),
-  driverName: z.string().optional(),
-  driverPhone: z.string().optional(),
-  notes: z.string().optional(),
-});
+const createFormSchema = (devModeEnabled: boolean) => {
+  return z.object({
+    orderId: devModeEnabled ? z.string() : z.string().min(1, "Order ID is required"),
+    scheduledDate: devModeEnabled ? z.string() : z.string().min(1, "Delivery date is required"),
+    timeWindow: devModeEnabled ? z.string() : z.string().min(1, "Time window is required"),
+    deliveryAddress: devModeEnabled ? z.string() : z.string().min(5, "Delivery address is required"),
+    deliveryCity: devModeEnabled ? z.string() : z.string().min(2, "City is required"),
+    deliveryState: devModeEnabled ? z.string() : z.string().min(2, "State is required"),
+    deliveryZip: devModeEnabled ? z.string() : z.string().min(5, "Zip code is required"),
+    driverName: z.string().optional(),
+    driverPhone: z.string().optional(),
+    notes: z.string().optional(),
+  });
+};
 
-type FormData = z.infer<typeof formSchema>;
+type FormData = z.infer<ReturnType<typeof createFormSchema>>;
 
 const timeWindows = [
   "8:00 AM - 10:00 AM",
@@ -60,6 +63,9 @@ export function DeliveryTrackingForm() {
   const [currentStatus, setCurrentStatus] = useState("scheduled");
   const [isSubmitted, setIsSubmitted] = useState(false);
   const { toast } = useToast();
+  const { devModeState, getSampleData } = useDevMode();
+
+  const formSchema = useMemo(() => createFormSchema(devModeState.enabled), [devModeState.enabled]);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -76,6 +82,16 @@ export function DeliveryTrackingForm() {
       notes: "",
     },
   });
+
+  // Populate form when dev mode preset changes
+  useEffect(() => {
+    if (devModeState.enabled && devModeState.selectedPreset) {
+      const sampleData = getSampleData('deliveryTracking');
+      if (sampleData) {
+        form.reset(sampleData);
+      }
+    }
+  }, [devModeState.selectedPreset, devModeState.enabled, form, getSampleData]);
 
   const submitMutation = useMutation({
     mutationFn: async (data: FormData) => {

@@ -1,17 +1,75 @@
 import { createContext, useContext, useState, ReactNode } from "react";
 
+interface DevModeState {
+  enabled: boolean;
+  selectedPreset: string;
+  leadInquiry?: Record<string, any>;
+}
+
 interface DevModeContextType {
   devMode: boolean;
   setDevMode: (value: boolean) => void;
+  devModeState: DevModeState;
+  setDevModeEnabled: (enabled: boolean) => void;
+  selectPreset: (presetId: string, formType: string) => void;
+  getSampleData: (formType: string) => Record<string, any> | null;
 }
 
 const DevModeContext = createContext<DevModeContextType | undefined>(undefined);
 
 export function DevModeProvider({ children }: { children: ReactNode }) {
-  const [devMode, setDevMode] = useState(false);
+  const [devModeState, setDevModeState] = useState<DevModeState>({
+    enabled: false,
+    selectedPreset: "",
+    leadInquiry: undefined,
+  });
+
+  const setDevModeEnabled = (enabled: boolean) => {
+    setDevModeState(prev => ({
+      ...prev,
+      enabled,
+      selectedPreset: "",
+      leadInquiry: undefined,
+    }));
+  };
+
+  const selectPreset = (presetId: string, formType: string) => {
+    const presets = sampleDataPresets[formType as keyof typeof sampleDataPresets];
+    if (!presets) return;
+
+    const preset = presets.find((p: any) => p.id === presetId);
+    if (!preset) return;
+
+    setDevModeState(prev => ({
+      ...prev,
+      selectedPreset: presetId,
+      [formType]: preset.data,
+    }));
+  };
+
+  const getSampleData = (formType: string) => {
+    if (!devModeState.enabled || !devModeState.selectedPreset) {
+      return null;
+    }
+
+    const presets = sampleDataPresets[formType as keyof typeof sampleDataPresets];
+    if (!presets) return null;
+
+    const preset = presets.find((p: any) => p.id === devModeState.selectedPreset);
+    return preset ? preset.data : null;
+  };
+
+  const value: DevModeContextType = {
+    devMode: devModeState.enabled,
+    setDevMode: setDevModeEnabled,
+    devModeState,
+    setDevModeEnabled,
+    selectPreset,
+    getSampleData,
+  };
 
   return (
-    <DevModeContext.Provider value={{ devMode, setDevMode }}>
+    <DevModeContext.Provider value={value}>
       {children}
     </DevModeContext.Provider>
   );

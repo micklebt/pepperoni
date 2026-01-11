@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { useDevMode } from "@/contexts/DevModeContext";
 import { 
   ShoppingCart, 
   Plus, 
@@ -32,17 +33,25 @@ const lineItemSchema = z.object({
   participantName: z.string().optional(),
 });
 
-const formSchema = z.object({
-  campaignId: z.string().optional(),
-  organizationName: z.string().min(2, "Organization name is required"),
-  contactName: z.string().min(2, "Contact name is required"),
-  contactEmail: z.string().email("Valid email is required"),
-  contactPhone: z.string().optional(),
-  items: z.array(lineItemSchema),
-  notes: z.string().optional(),
-});
+const createFormSchema = (isDevMode: boolean) => {
+  return z.object({
+    campaignId: z.string().optional(),
+    organizationName: isDevMode 
+      ? z.string().optional() 
+      : z.string().min(2, "Organization name is required"),
+    contactName: isDevMode 
+      ? z.string().optional() 
+      : z.string().min(2, "Contact name is required"),
+    contactEmail: isDevMode 
+      ? z.string().optional() 
+      : z.string().email("Valid email is required"),
+    contactPhone: z.string().optional(),
+    items: z.array(lineItemSchema),
+    notes: z.string().optional(),
+  });
+};
 
-type FormData = z.infer<typeof formSchema>;
+type FormData = z.infer<ReturnType<typeof createFormSchema>>;
 
 const sampleProducts = [
   { id: "prod-1", name: "Classic Pepperoni Roll", price: 3.50, description: "Our signature recipe" },
@@ -55,6 +64,9 @@ const sampleProducts = [
 export function OrderCollectionForm() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const { toast } = useToast();
+  const { devModeState, getSampleData } = useDevMode();
+
+  const formSchema = createFormSchema(devModeState.enabled);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -74,6 +86,30 @@ export function OrderCollectionForm() {
       notes: "",
     },
   });
+
+  // Populate form with sample data when dev mode preset changes
+  useEffect(() => {
+    if (devModeState.enabled && devModeState.selectedPreset) {
+      const sampleData = getSampleData('orderCollection');
+      if (sampleData) {
+        form.reset({
+          campaignId: sampleData.campaignId || "",
+          organizationName: sampleData.organizationName || "",
+          contactName: sampleData.contactName || "",
+          contactEmail: sampleData.contactEmail || "",
+          contactPhone: sampleData.contactPhone || "",
+          items: sampleData.items || sampleProducts.map((p) => ({
+            productId: p.id,
+            productName: p.name,
+            quantity: 0,
+            unitPrice: p.price,
+            participantName: "",
+          })),
+          notes: sampleData.notes || "",
+        });
+      }
+    }
+  }, [devModeState.enabled, devModeState.selectedPreset, getSampleData, form]);
 
   const { fields } = useFieldArray({
     control: form.control,
@@ -183,7 +219,7 @@ export function OrderCollectionForm() {
                   name="organizationName"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Organization Name *</FormLabel>
+                      <FormLabel>Organization Name {!devModeState.enabled && "*"}</FormLabel>
                       <FormControl>
                         <Input 
                           placeholder="Lincoln Elementary PTA" 
@@ -201,7 +237,7 @@ export function OrderCollectionForm() {
                   name="contactName"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Contact Name *</FormLabel>
+                      <FormLabel>Contact Name {!devModeState.enabled && "*"}</FormLabel>
                       <FormControl>
                         <Input 
                           placeholder="John Smith" 
@@ -219,7 +255,7 @@ export function OrderCollectionForm() {
                   name="contactEmail"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Email *</FormLabel>
+                      <FormLabel>Email {!devModeState.enabled && "*"}</FormLabel>
                       <FormControl>
                         <Input 
                           placeholder="john@example.com" 
