@@ -1,15 +1,19 @@
 import { useState } from "react";
+import { Link } from "wouter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StandardFlowchart } from "@/components/StandardFlowchart";
 import { SwimLaneDiagram } from "@/components/SwimLaneDiagram";
 import { WorkflowSummary } from "@/components/WorkflowSummary";
 import { TechStackRecommendation } from "@/components/TechStackRecommendation";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { 
   GitBranch, 
   Layers, 
   LayoutList, 
-  Wrench
+  Wrench,
+  FileText,
+  ArrowRight
 } from "lucide-react";
 
 export default function Home() {
@@ -106,6 +110,22 @@ export default function Home() {
               </TabsContent>
             </div>
           </Tabs>
+
+          <div className="bg-primary/5 border border-primary/20 rounded-lg p-6 text-center space-y-4" data-testid="forms-cta">
+            <div className="flex items-center justify-center gap-2">
+              <FileText className="w-6 h-6 text-primary" />
+              <h3 className="font-semibold text-lg">View Demo Forms</h3>
+            </div>
+            <p className="text-sm text-muted-foreground max-w-xl mx-auto">
+              We've created responsive web forms for the fundraising workflow. Preview the Lead Inquiry, Order Collection, Delivery Scheduling, and Feedback forms.
+            </p>
+            <Link href="/forms">
+              <Button className="gap-2" data-testid="button-view-forms">
+                View Forms Demo
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
 
           <div className="bg-muted/30 rounded-lg p-6 text-center space-y-4" data-testid="next-steps">
             <h3 className="font-semibold text-lg">Next Steps</h3>
