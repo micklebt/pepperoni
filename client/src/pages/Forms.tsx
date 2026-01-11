@@ -6,6 +6,8 @@ import { FeedbackForm } from "@/components/forms/FeedbackForm";
 import { DeliveryTrackingForm } from "@/components/forms/DeliveryTrackingForm";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
+import { DevModeProvider } from "@/contexts/DevModeContext";
+import { DevModeToggle } from "@/components/DevModeToggle";
 import { 
   UserPlus, 
   ShoppingCart, 
@@ -30,7 +32,8 @@ export default function Forms() {
   ];
 
   return (
-    <div className="min-h-screen bg-background">
+    <DevModeProvider>
+      <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 gap-4">
@@ -71,6 +74,8 @@ export default function Forms() {
               Responsive web forms for collecting information, managing orders, and gathering feedback throughout the fundraising process.
             </p>
           </div>
+
+          <DevModeToggle />
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 h-auto" data-testid="form-tabs">
@@ -183,5 +188,6 @@ export default function Forms() {
         </div>
       </footer>
     </div>
+  </DevModeProvider>
   );
 }
