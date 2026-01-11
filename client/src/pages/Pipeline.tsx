@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,6 +6,22 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { 
   Users, 
   Building2, 
@@ -22,7 +38,11 @@ import {
   AlertCircle,
   Calendar,
   Plus,
-  MapPin
+  MapPin,
+  LayoutGrid,
+  List,
+  Search,
+  X
 } from "lucide-react";
 import { EntityDetailDrawer } from "@/components/pipeline/EntityDetailDrawer";
 import { EntityContextMenu } from "@/components/pipeline/EntityContextMenu";
@@ -371,6 +391,17 @@ export default function Pipeline() {
     entityName?: string;
   }>({ open: false, entityType: "contact", entityId: null });
 
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+  const [leadFilters, setLeadFilters] = useState({
+    search: "",
+    status: "all",
+    organizationType: "all",
+  });
+  const [campaignFilters, setCampaignFilters] = useState({
+    search: "",
+    status: "all",
+  });
+
   const { data: metrics } = useQuery<PipelineMetrics>({
     queryKey: ["/api/pipeline/metrics"],
   });
@@ -429,6 +460,38 @@ export default function Pipeline() {
 
   const leadStatuses = ["new", "contacted", "qualified", "converted"];
   const campaignStatuses = ["pending", "active", "collecting", "submitted", "production", "scheduled", "delivered", "completed"];
+
+  const organizationTypes = useMemo(() => {
+    const types = new Set<string>();
+    (leads || []).forEach(lead => {
+      if (lead.organizationType) types.add(lead.organizationType);
+    });
+    return Array.from(types).sort();
+  }, [leads]);
+
+  const filteredLeads = useMemo(() => {
+    return (leads || []).filter(lead => {
+      const matchesSearch = leadFilters.search === "" || 
+        lead.organizationName.toLowerCase().includes(leadFilters.search.toLowerCase()) ||
+        lead.firstName.toLowerCase().includes(leadFilters.search.toLowerCase()) ||
+        lead.lastName.toLowerCase().includes(leadFilters.search.toLowerCase()) ||
+        lead.email.toLowerCase().includes(leadFilters.search.toLowerCase());
+      const matchesStatus = leadFilters.status === "all" || lead.leadStatus === leadFilters.status;
+      const matchesType = leadFilters.organizationType === "all" || lead.organizationType === leadFilters.organizationType;
+      return matchesSearch && matchesStatus && matchesType;
+    });
+  }, [leads, leadFilters]);
+
+  const filteredCampaigns = useMemo(() => {
+    return (campaigns || []).filter(campaign => {
+      const matchesSearch = campaignFilters.search === "" ||
+        campaign.name.toLowerCase().includes(campaignFilters.search.toLowerCase()) ||
+        campaign.organizationName.toLowerCase().includes(campaignFilters.search.toLowerCase()) ||
+        campaign.contactName.toLowerCase().includes(campaignFilters.search.toLowerCase());
+      const matchesStatus = campaignFilters.status === "all" || campaign.status === campaignFilters.status;
+      return matchesSearch && matchesStatus;
+    });
+  }, [campaigns, campaignFilters]);
 
   const openLeadDetails = (leadId: string) => {
     setDrawerState({ open: true, entityType: "lead", entityId: leadId });
@@ -573,83 +636,422 @@ export default function Pipeline() {
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="leads" className="mt-6">
+            <TabsContent value="leads" className="mt-6 space-y-4">
+              <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+                <div className="flex flex-wrap gap-2 items-center">
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search leads..."
+                      value={leadFilters.search}
+                      onChange={(e) => setLeadFilters(f => ({ ...f, search: e.target.value }))}
+                      className="pl-8 w-48"
+                      data-testid="input-lead-search"
+                    />
+                    {leadFilters.search && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="absolute right-1 top-1 h-6 w-6"
+                        onClick={() => setLeadFilters(f => ({ ...f, search: "" }))}
+                      >
+                        <X className="h-3 w-3" />
+                      </Button>
+                    )}
+                  </div>
+                  <Select
+                    value={leadFilters.status}
+                    onValueChange={(value) => setLeadFilters(f => ({ ...f, status: value }))}
+                  >
+                    <SelectTrigger className="w-36" data-testid="select-lead-status-filter">
+                      <SelectValue placeholder="Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      {leadStatuses.map(s => (
+                        <SelectItem key={s} value={s}>{leadStatusLabels[s]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={leadFilters.organizationType}
+                    onValueChange={(value) => setLeadFilters(f => ({ ...f, organizationType: value }))}
+                  >
+                    <SelectTrigger className="w-40" data-testid="select-lead-type-filter">
+                      <SelectValue placeholder="Org Type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Types</SelectItem>
+                      {organizationTypes.map(t => (
+                        <SelectItem key={t} value={t}>{t}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">{filteredLeads.length} leads</span>
+                  <div className="flex border rounded-md">
+                    <Button
+                      variant={viewMode === "cards" ? "secondary" : "ghost"}
+                      size="icon"
+                      className="h-8 w-8 rounded-r-none"
+                      onClick={() => setViewMode("cards")}
+                      data-testid="button-view-cards"
+                    >
+                      <LayoutGrid className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant={viewMode === "table" ? "secondary" : "ghost"}
+                      size="icon"
+                      className="h-8 w-8 rounded-l-none"
+                      onClick={() => setViewMode("table")}
+                      data-testid="button-view-table"
+                    >
+                      <List className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
               {leadsLoading ? (
                 <div className="text-center py-12 text-muted-foreground">Loading leads...</div>
-              ) : (
+              ) : viewMode === "cards" ? (
                 <div className="grid md:grid-cols-4 gap-4" data-testid="leads-pipeline">
-                  {leadStatuses.map((status) => (
-                    <div key={status} className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className={`w-3 h-3 rounded-full ${leadStatusColors[status]}`} />
-                          <h3 className="font-medium text-sm">{leadStatusLabels[status]}</h3>
-                        </div>
-                        <Badge variant="outline" className="text-xs">
-                          {(leadsByStatus[status] || []).length}
-                        </Badge>
-                      </div>
-                      <div className="space-y-2 min-h-32">
-                        {(leadsByStatus[status] || []).map((lead) => (
-                          <LeadCard 
-                            key={lead.id} 
-                            lead={lead}
-                            onViewDetails={() => openLeadDetails(lead.id)}
-                            onEdit={() => openLeadEdit(lead.id)}
-                            onDelete={() => openLeadDelete(lead)}
-                            onStatusAdvance={(newStatus) => advanceLeadMutation.mutate({ leadId: lead.id, newStatus })}
-                          />
-                        ))}
-                        {(leadsByStatus[status] || []).length === 0 && (
-                          <div className="text-center py-8 text-xs text-muted-foreground border border-dashed rounded-lg">
-                            No leads
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </TabsContent>
-
-            <TabsContent value="campaigns" className="mt-6">
-              {campaignsLoading ? (
-                <div className="text-center py-12 text-muted-foreground">Loading campaigns...</div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <div className="inline-flex gap-4 min-w-full pb-4" data-testid="campaigns-pipeline">
-                    {campaignStatuses.map((status) => (
-                      <div key={status} className="w-64 flex-shrink-0 space-y-3">
+                  {leadStatuses.map((status) => {
+                    const statusLeads = leadFilters.status === "all" 
+                      ? (leadsByStatus[status] || []).filter(l => filteredLeads.some(fl => fl.id === l.id))
+                      : filteredLeads.filter(l => l.leadStatus === status);
+                    return (
+                      <div key={status} className="space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <div className={`w-3 h-3 rounded-full ${campaignStatusColors[status]}`} />
-                            <h3 className="font-medium text-sm">{campaignStatusLabels[status]}</h3>
+                            <div className={`w-3 h-3 rounded-full ${leadStatusColors[status]}`} />
+                            <h3 className="font-medium text-sm">{leadStatusLabels[status]}</h3>
                           </div>
                           <Badge variant="outline" className="text-xs">
-                            {(campaignsByStatus[status] || []).length}
+                            {statusLeads.length}
                           </Badge>
                         </div>
                         <div className="space-y-2 min-h-32">
-                          {(campaignsByStatus[status] || []).map((campaign) => (
-                            <CampaignCard 
-                              key={campaign.id} 
-                              campaign={campaign}
-                              onViewDetails={() => openCampaignDetails(campaign.id)}
-                              onEdit={() => openCampaignEdit(campaign.id)}
-                              onDelete={() => openCampaignDelete(campaign)}
-                              onStatusAdvance={(newStatus) => advanceCampaignMutation.mutate({ campaignId: campaign.id, newStatus })}
+                          {statusLeads.map((lead) => (
+                            <LeadCard 
+                              key={lead.id} 
+                              lead={lead}
+                              onViewDetails={() => openLeadDetails(lead.id)}
+                              onEdit={() => openLeadEdit(lead.id)}
+                              onDelete={() => openLeadDelete(lead)}
+                              onStatusAdvance={(newStatus) => advanceLeadMutation.mutate({ leadId: lead.id, newStatus })}
                             />
                           ))}
-                          {(campaignsByStatus[status] || []).length === 0 && (
+                          {statusLeads.length === 0 && (
                             <div className="text-center py-8 text-xs text-muted-foreground border border-dashed rounded-lg">
-                              No campaigns
+                              No leads
                             </div>
                           )}
                         </div>
                       </div>
-                    ))}
+                    );
+                  })}
+                </div>
+              ) : (
+                <Card>
+                  <Table data-testid="leads-table">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Organization</TableHead>
+                        <TableHead>Location</TableHead>
+                        <TableHead>Contact</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Source</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredLeads.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                            No leads match your filters
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        filteredLeads.map((lead) => {
+                          const currentIndex = leadStatusOrder.indexOf(lead.leadStatus);
+                          const nextStatus = currentIndex >= 0 && currentIndex < leadStatusOrder.length - 1 
+                            ? leadStatusOrder[currentIndex + 1] 
+                            : null;
+                          return (
+                            <TableRow 
+                              key={lead.id} 
+                              className="cursor-pointer hover:bg-muted/50"
+                              onClick={() => openLeadDetails(lead.id)}
+                              data-testid={`lead-row-${lead.id}`}
+                            >
+                              <TableCell>
+                                <div>
+                                  <p className="font-medium">{lead.organizationName}</p>
+                                  <p className="text-xs text-muted-foreground">{lead.organizationType}</p>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                {lead.organizationCity && lead.organizationState 
+                                  ? `${lead.organizationCity}, ${lead.organizationState}` 
+                                  : "-"}
+                              </TableCell>
+                              <TableCell>
+                                <div>
+                                  <p className="font-medium">{lead.firstName} {lead.lastName}</p>
+                                  <p className="text-xs text-muted-foreground">{lead.email}</p>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <Badge className={`text-white ${leadStatusColors[lead.leadStatus]}`}>
+                                  {leadStatusLabels[lead.leadStatus]}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-muted-foreground">{lead.leadSource || "-"}</TableCell>
+                              <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex justify-end gap-1">
+                                  {nextStatus && (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 text-xs"
+                                      onClick={() => advanceLeadMutation.mutate({ leadId: lead.id, newStatus: nextStatus })}
+                                      data-testid={`button-table-advance-lead-${lead.id}`}
+                                    >
+                                      Advance
+                                    </Button>
+                                  )}
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-7 w-7"
+                                    onClick={() => openLeadEdit(lead.id)}
+                                  >
+                                    <ChevronRight className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })
+                      )}
+                    </TableBody>
+                  </Table>
+                </Card>
+              )}
+            </TabsContent>
+
+            <TabsContent value="campaigns" className="mt-6 space-y-4">
+              <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+                <div className="flex flex-wrap gap-2 items-center">
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search campaigns..."
+                      value={campaignFilters.search}
+                      onChange={(e) => setCampaignFilters(f => ({ ...f, search: e.target.value }))}
+                      className="pl-8 w-48"
+                      data-testid="input-campaign-search"
+                    />
+                    {campaignFilters.search && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="absolute right-1 top-1 h-6 w-6"
+                        onClick={() => setCampaignFilters(f => ({ ...f, search: "" }))}
+                      >
+                        <X className="h-3 w-3" />
+                      </Button>
+                    )}
+                  </div>
+                  <Select
+                    value={campaignFilters.status}
+                    onValueChange={(value) => setCampaignFilters(f => ({ ...f, status: value }))}
+                  >
+                    <SelectTrigger className="w-36" data-testid="select-campaign-status-filter">
+                      <SelectValue placeholder="Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      {campaignStatuses.map(s => (
+                        <SelectItem key={s} value={s}>{campaignStatusLabels[s]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">{filteredCampaigns.length} campaigns</span>
+                  <div className="flex border rounded-md">
+                    <Button
+                      variant={viewMode === "cards" ? "secondary" : "ghost"}
+                      size="icon"
+                      className="h-8 w-8 rounded-r-none"
+                      onClick={() => setViewMode("cards")}
+                      data-testid="button-campaign-view-cards"
+                    >
+                      <LayoutGrid className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant={viewMode === "table" ? "secondary" : "ghost"}
+                      size="icon"
+                      className="h-8 w-8 rounded-l-none"
+                      onClick={() => setViewMode("table")}
+                      data-testid="button-campaign-view-table"
+                    >
+                      <List className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
+              </div>
+
+              {campaignsLoading ? (
+                <div className="text-center py-12 text-muted-foreground">Loading campaigns...</div>
+              ) : viewMode === "cards" ? (
+                <div className="overflow-x-auto">
+                  <div className="inline-flex gap-4 min-w-full pb-4" data-testid="campaigns-pipeline">
+                    {campaignStatuses.map((status) => {
+                      const statusCampaigns = campaignFilters.status === "all"
+                        ? (campaignsByStatus[status] || []).filter(c => filteredCampaigns.some(fc => fc.id === c.id))
+                        : filteredCampaigns.filter(c => c.status === status);
+                      return (
+                        <div key={status} className="w-64 flex-shrink-0 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className={`w-3 h-3 rounded-full ${campaignStatusColors[status]}`} />
+                              <h3 className="font-medium text-sm">{campaignStatusLabels[status]}</h3>
+                            </div>
+                            <Badge variant="outline" className="text-xs">
+                              {statusCampaigns.length}
+                            </Badge>
+                          </div>
+                          <div className="space-y-2 min-h-32">
+                            {statusCampaigns.map((campaign) => (
+                              <CampaignCard 
+                                key={campaign.id} 
+                                campaign={campaign}
+                                onViewDetails={() => openCampaignDetails(campaign.id)}
+                                onEdit={() => openCampaignEdit(campaign.id)}
+                                onDelete={() => openCampaignDelete(campaign)}
+                                onStatusAdvance={(newStatus) => advanceCampaignMutation.mutate({ campaignId: campaign.id, newStatus })}
+                              />
+                            ))}
+                            {statusCampaigns.length === 0 && (
+                              <div className="text-center py-8 text-xs text-muted-foreground border border-dashed rounded-lg">
+                                No campaigns
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <Card>
+                  <Table data-testid="campaigns-table">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Campaign</TableHead>
+                        <TableHead>Organization</TableHead>
+                        <TableHead>Contact</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Progress</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredCampaigns.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                            No campaigns match your filters
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        filteredCampaigns.map((campaign) => {
+                          const currentIndex = campaignStatusOrder.indexOf(campaign.status);
+                          const nextStatus = currentIndex >= 0 && currentIndex < campaignStatusOrder.length - 1 
+                            ? campaignStatusOrder[currentIndex + 1] 
+                            : null;
+                          const goalAmount = parseFloat(campaign.goalAmount || "0");
+                          const orderTotal = parseFloat(campaign.orderTotal || "0");
+                          const progress = goalAmount > 0 ? Math.min(100, (orderTotal / goalAmount) * 100) : 0;
+                          return (
+                            <TableRow 
+                              key={campaign.id} 
+                              className="cursor-pointer hover:bg-muted/50"
+                              onClick={() => openCampaignDetails(campaign.id)}
+                              data-testid={`campaign-row-${campaign.id}`}
+                            >
+                              <TableCell>
+                                <div>
+                                  <p className="font-medium">{campaign.name}</p>
+                                  <p className="text-xs text-muted-foreground">{campaign.participantCount || 0} participants</p>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div>
+                                  <p className="font-medium">{campaign.organizationName}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {campaign.organizationCity && campaign.organizationState
+                                      ? `${campaign.organizationCity}, ${campaign.organizationState}`
+                                      : "-"}
+                                  </p>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <div>
+                                  <p className="font-medium">{campaign.contactName}</p>
+                                  <p className="text-xs text-muted-foreground">{campaign.contactEmail || "-"}</p>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <Badge className={`text-white ${campaignStatusColors[campaign.status]}`}>
+                                  {campaignStatusLabels[campaign.status]}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                {goalAmount > 0 ? (
+                                  <div className="flex items-center gap-2">
+                                    <Progress value={progress} className="h-2 w-20" />
+                                    <span className="text-xs text-muted-foreground">
+                                      ${orderTotal.toFixed(0)}/${goalAmount.toFixed(0)}
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span className="text-muted-foreground">-</span>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex justify-end gap-1">
+                                  {nextStatus && (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 text-xs"
+                                      onClick={() => advanceCampaignMutation.mutate({ campaignId: campaign.id, newStatus: nextStatus })}
+                                      data-testid={`button-table-advance-campaign-${campaign.id}`}
+                                    >
+                                      Advance
+                                    </Button>
+                                  )}
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-7 w-7"
+                                    onClick={() => openCampaignEdit(campaign.id)}
+                                  >
+                                    <ChevronRight className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })
+                      )}
+                    </TableBody>
+                  </Table>
+                </Card>
               )}
             </TabsContent>
           </Tabs>
