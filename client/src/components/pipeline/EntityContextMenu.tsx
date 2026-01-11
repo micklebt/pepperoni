@@ -27,6 +27,7 @@ interface EntityContextMenuProps {
   onEdit: () => void;
   onDelete: () => void;
   onStatusChange?: (newStatus: string) => void;
+  onSendMessage?: () => void;
 }
 
 const leadStatuses = [
@@ -75,6 +76,7 @@ export function EntityContextMenu({
   onEdit,
   onDelete,
   onStatusChange,
+  onSendMessage,
 }: EntityContextMenuProps) {
   const { toast } = useToast();
 
@@ -193,17 +195,27 @@ export function EntityContextMenu({
         {entityType === "lead" && (
           <>
             <ContextMenuSeparator />
-            <ContextMenuItem className="gap-2" data-testid="context-add-note">
-              <MessageSquare className="w-4 h-4" />
-              Add Note
-            </ContextMenuItem>
-            <ContextMenuItem className="gap-2" data-testid="context-log-call">
-              <Phone className="w-4 h-4" />
-              Log Call
-            </ContextMenuItem>
-            <ContextMenuItem className="gap-2" data-testid="context-send-email">
+            <ContextMenuItem 
+              className="gap-2" 
+              data-testid="context-send-message"
+              onClick={onSendMessage}
+            >
               <Mail className="w-4 h-4" />
-              Send Email
+              Send Message
+            </ContextMenuItem>
+          </>
+        )}
+        
+        {entityType === "campaign" && onSendMessage && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem 
+              className="gap-2" 
+              data-testid="context-send-message"
+              onClick={onSendMessage}
+            >
+              <Mail className="w-4 h-4" />
+              Send Message
             </ContextMenuItem>
           </>
         )}

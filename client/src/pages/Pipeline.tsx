@@ -171,11 +171,12 @@ interface LeadCardProps {
   onEdit: () => void;
   onDelete: () => void;
   onStatusAdvance: (newStatus: string) => void;
+  onSendMessage: () => void;
 }
 
 const leadStatusOrder = ["new", "contacted", "qualified", "converted"];
 
-function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance }: LeadCardProps) {
+function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance, onSendMessage }: LeadCardProps) {
   const currentIndex = leadStatusOrder.indexOf(lead.leadStatus);
   const nextStatus = currentIndex >= 0 && currentIndex < leadStatusOrder.length - 1 
     ? leadStatusOrder[currentIndex + 1] 
@@ -196,6 +197,7 @@ function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance }: Le
       onViewDetails={onViewDetails}
       onEdit={onEdit}
       onDelete={onDelete}
+      onSendMessage={onSendMessage}
     >
       <Card 
         className="hover-elevate cursor-pointer" 
@@ -278,11 +280,12 @@ interface CampaignCardProps {
   onEdit: () => void;
   onDelete: () => void;
   onStatusAdvance: (newStatus: string) => void;
+  onSendMessage: () => void;
 }
 
 const campaignStatusOrder = ["pending", "active", "collecting", "submitted", "production", "scheduled", "delivered", "completed"];
 
-function CampaignCard({ campaign, onViewDetails, onEdit, onDelete, onStatusAdvance }: CampaignCardProps) {
+function CampaignCard({ campaign, onViewDetails, onEdit, onDelete, onStatusAdvance, onSendMessage }: CampaignCardProps) {
   const goalAmount = parseFloat(campaign.goalAmount || "0");
   const orderTotal = parseFloat(campaign.orderTotal || "0");
   const progress = goalAmount > 0 ? Math.min((orderTotal / goalAmount) * 100, 100) : 0;
@@ -307,6 +310,7 @@ function CampaignCard({ campaign, onViewDetails, onEdit, onDelete, onStatusAdvan
       onViewDetails={onViewDetails}
       onEdit={onEdit}
       onDelete={onDelete}
+      onSendMessage={onSendMessage}
     >
       <Card 
         className="hover-elevate cursor-pointer" 
@@ -741,14 +745,14 @@ export default function Pipeline() {
             </div>
             <div className="flex items-center gap-2">
               <Button 
-                variant="outline" 
                 size="sm" 
-                className="gap-2"
+                className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"
                 onClick={() => setComposerState({ open: true, contactId: null, organizationId: null, campaignId: null })}
                 data-testid="button-compose-communication"
               >
                 <Mail className="w-4 h-4" />
-                Compose
+                <span className="hidden sm:inline">Compose Message</span>
+                <span className="sm:hidden">Message</span>
               </Button>
               <Button 
                 variant="outline" 
@@ -758,16 +762,17 @@ export default function Pipeline() {
                 data-testid="button-add-lead"
               >
                 <Plus className="w-4 h-4" />
-                Lead
+                <span className="hidden sm:inline">Lead</span>
               </Button>
               <Button 
+                variant="outline"
                 size="sm" 
                 className="gap-2"
                 onClick={() => setFormState({ open: true, entityType: "campaign", entityId: null })}
                 data-testid="button-add-campaign"
               >
                 <Plus className="w-4 h-4" />
-                Campaign
+                <span className="hidden sm:inline">Campaign</span>
               </Button>
             </div>
           </div>
@@ -939,6 +944,7 @@ export default function Pipeline() {
                               onEdit={() => openLeadEdit(lead.id)}
                               onDelete={() => openLeadDelete(lead)}
                               onStatusAdvance={(newStatus) => requestLeadStatusChange(lead, newStatus)}
+                              onSendMessage={() => setComposerState({ open: true, contactId: lead.id, organizationId: null, campaignId: null })}
                             />
                           ))}
                           {statusLeads.length === 0 && (
@@ -1217,6 +1223,7 @@ export default function Pipeline() {
                                 onEdit={() => openCampaignEdit(campaign.id)}
                                 onDelete={() => openCampaignDelete(campaign)}
                                 onStatusAdvance={(newStatus) => requestCampaignStatusChange(campaign, newStatus)}
+                                onSendMessage={() => setComposerState({ open: true, contactId: null, organizationId: null, campaignId: campaign.id })}
                               />
                             ))}
                             {statusCampaigns.length === 0 && (
