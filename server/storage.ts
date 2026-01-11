@@ -27,6 +27,7 @@ export interface IStorage {
   getOrganization(id: string): Promise<Organization | undefined>;
   createOrganization(org: InsertOrganization): Promise<Organization>;
   updateOrganization(id: string, org: Partial<InsertOrganization>): Promise<Organization | undefined>;
+  deleteOrganization(id: string): Promise<boolean>;
   
   // Contacts
   getContacts(): Promise<Contact[]>;
@@ -34,18 +35,23 @@ export interface IStorage {
   getContactsByOrganization(orgId: string): Promise<Contact[]>;
   createContact(contact: InsertContact): Promise<Contact>;
   updateContact(id: string, contact: Partial<InsertContact>): Promise<Contact | undefined>;
+  deleteContact(id: string): Promise<boolean>;
   
   // Products
   getProducts(): Promise<Product[]>;
   getProduct(id: string): Promise<Product | undefined>;
   createProduct(product: InsertProduct): Promise<Product>;
+  updateProduct(id: string, product: Partial<InsertProduct>): Promise<Product | undefined>;
+  deleteProduct(id: string): Promise<boolean>;
   
   // Campaigns
   getCampaigns(): Promise<Campaign[]>;
   getCampaign(id: string): Promise<Campaign | undefined>;
   getCampaignsByOrganization(orgId: string): Promise<Campaign[]>;
+  getCampaignsByContact(contactId: string): Promise<Campaign[]>;
   createCampaign(campaign: InsertCampaign): Promise<Campaign>;
   updateCampaign(id: string, campaign: Partial<InsertCampaign>): Promise<Campaign | undefined>;
+  deleteCampaign(id: string): Promise<boolean>;
   
   // Orders
   getOrders(): Promise<Order[]>;
@@ -53,14 +59,17 @@ export interface IStorage {
   getOrdersByCampaign(campaignId: string): Promise<Order[]>;
   createOrder(order: InsertOrder): Promise<Order>;
   updateOrder(id: string, order: Partial<InsertOrder>): Promise<Order | undefined>;
+  deleteOrder(id: string): Promise<boolean>;
   
   // Order Line Items
   getOrderLineItems(orderId: string): Promise<OrderLineItem[]>;
   createOrderLineItem(item: InsertOrderLineItem): Promise<OrderLineItem>;
+  deleteOrderLineItem(id: string): Promise<boolean>;
   
   // Payments
   getPaymentsByOrder(orderId: string): Promise<Payment[]>;
   createPayment(payment: InsertPayment): Promise<Payment>;
+  deletePayment(id: string): Promise<boolean>;
   
   // Deliveries
   getDeliveries(): Promise<Delivery[]>;
@@ -68,14 +77,23 @@ export interface IStorage {
   getDeliveryByOrder(orderId: string): Promise<Delivery | undefined>;
   createDelivery(delivery: InsertDelivery): Promise<Delivery>;
   updateDelivery(id: string, delivery: Partial<InsertDelivery>): Promise<Delivery | undefined>;
+  deleteDelivery(id: string): Promise<boolean>;
   
   // Feedback
+  getAllFeedback(): Promise<Feedback[]>;
+  getFeedback(id: string): Promise<Feedback | undefined>;
   getFeedbackByCampaign(campaignId: string): Promise<Feedback[]>;
   createFeedback(fb: InsertFeedback): Promise<Feedback>;
+  updateFeedback(id: string, fb: Partial<InsertFeedback>): Promise<Feedback | undefined>;
+  deleteFeedback(id: string): Promise<boolean>;
   
   // Communication Log
+  getAllCommunications(): Promise<CommunicationLog[]>;
+  getCommunication(id: string): Promise<CommunicationLog | undefined>;
   getCommunicationsByContact(contactId: string): Promise<CommunicationLog[]>;
+  getCommunicationsByCampaign(campaignId: string): Promise<CommunicationLog[]>;
   createCommunicationLog(log: InsertCommunicationLog): Promise<CommunicationLog>;
+  deleteCommunication(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -115,6 +133,11 @@ export class DatabaseStorage implements IStorage {
     return updated || undefined;
   }
 
+  async deleteOrganization(id: string): Promise<boolean> {
+    const result = await db.delete(organizations).where(eq(organizations.id, id));
+    return result.rowCount > 0;
+  }
+
   // Contacts
   async getContacts(): Promise<Contact[]> {
     return db.select().from(contacts).orderBy(desc(contacts.createdAt));
@@ -139,6 +162,11 @@ export class DatabaseStorage implements IStorage {
     return updated || undefined;
   }
 
+  async deleteContact(id: string): Promise<boolean> {
+    const result = await db.delete(contacts).where(eq(contacts.id, id));
+    return result.rowCount > 0;
+  }
+
   // Products
   async getProducts(): Promise<Product[]> {
     return db.select().from(products).orderBy(products.name);
@@ -152,6 +180,16 @@ export class DatabaseStorage implements IStorage {
   async createProduct(product: InsertProduct): Promise<Product> {
     const [created] = await db.insert(products).values(product).returning();
     return created;
+  }
+
+  async updateProduct(id: string, product: Partial<InsertProduct>): Promise<Product | undefined> {
+    const [updated] = await db.update(products).set(product).where(eq(products.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteProduct(id: string): Promise<boolean> {
+    const result = await db.delete(products).where(eq(products.id, id));
+    return result.rowCount > 0;
   }
 
   // Campaigns
@@ -168,6 +206,10 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(campaigns).where(eq(campaigns.organizationId, orgId));
   }
 
+  async getCampaignsByContact(contactId: string): Promise<Campaign[]> {
+    return db.select().from(campaigns).where(eq(campaigns.contactId, contactId));
+  }
+
   async createCampaign(campaign: InsertCampaign): Promise<Campaign> {
     const [created] = await db.insert(campaigns).values(campaign).returning();
     return created;
@@ -176,6 +218,11 @@ export class DatabaseStorage implements IStorage {
   async updateCampaign(id: string, campaign: Partial<InsertCampaign>): Promise<Campaign | undefined> {
     const [updated] = await db.update(campaigns).set({ ...campaign, updatedAt: new Date() }).where(eq(campaigns.id, id)).returning();
     return updated || undefined;
+  }
+
+  async deleteCampaign(id: string): Promise<boolean> {
+    const result = await db.delete(campaigns).where(eq(campaigns.id, id));
+    return result.rowCount > 0;
   }
 
   // Orders
@@ -202,6 +249,11 @@ export class DatabaseStorage implements IStorage {
     return updated || undefined;
   }
 
+  async deleteOrder(id: string): Promise<boolean> {
+    const result = await db.delete(orders).where(eq(orders.id, id));
+    return result.rowCount > 0;
+  }
+
   // Order Line Items
   async getOrderLineItems(orderId: string): Promise<OrderLineItem[]> {
     return db.select().from(orderLineItems).where(eq(orderLineItems.orderId, orderId));
@@ -212,6 +264,11 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
+  async deleteOrderLineItem(id: string): Promise<boolean> {
+    const result = await db.delete(orderLineItems).where(eq(orderLineItems.id, id));
+    return result.rowCount > 0;
+  }
+
   // Payments
   async getPaymentsByOrder(orderId: string): Promise<Payment[]> {
     return db.select().from(payments).where(eq(payments.orderId, orderId));
@@ -220,6 +277,11 @@ export class DatabaseStorage implements IStorage {
   async createPayment(payment: InsertPayment): Promise<Payment> {
     const [created] = await db.insert(payments).values(payment).returning();
     return created;
+  }
+
+  async deletePayment(id: string): Promise<boolean> {
+    const result = await db.delete(payments).where(eq(payments.id, id));
+    return result.rowCount > 0;
   }
 
   // Deliveries
@@ -247,7 +309,21 @@ export class DatabaseStorage implements IStorage {
     return updated || undefined;
   }
 
+  async deleteDelivery(id: string): Promise<boolean> {
+    const result = await db.delete(deliveries).where(eq(deliveries.id, id));
+    return result.rowCount > 0;
+  }
+
   // Feedback
+  async getAllFeedback(): Promise<Feedback[]> {
+    return db.select().from(feedback).orderBy(desc(feedback.createdAt));
+  }
+
+  async getFeedback(id: string): Promise<Feedback | undefined> {
+    const [fb] = await db.select().from(feedback).where(eq(feedback.id, id));
+    return fb || undefined;
+  }
+
   async getFeedbackByCampaign(campaignId: string): Promise<Feedback[]> {
     return db.select().from(feedback).where(eq(feedback.campaignId, campaignId));
   }
@@ -257,14 +333,42 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
+  async updateFeedback(id: string, fb: Partial<InsertFeedback>): Promise<Feedback | undefined> {
+    const [updated] = await db.update(feedback).set(fb).where(eq(feedback.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteFeedback(id: string): Promise<boolean> {
+    const result = await db.delete(feedback).where(eq(feedback.id, id));
+    return result.rowCount > 0;
+  }
+
   // Communication Log
+  async getAllCommunications(): Promise<CommunicationLog[]> {
+    return db.select().from(communicationLog).orderBy(desc(communicationLog.createdAt));
+  }
+
+  async getCommunication(id: string): Promise<CommunicationLog | undefined> {
+    const [log] = await db.select().from(communicationLog).where(eq(communicationLog.id, id));
+    return log || undefined;
+  }
+
   async getCommunicationsByContact(contactId: string): Promise<CommunicationLog[]> {
     return db.select().from(communicationLog).where(eq(communicationLog.contactId, contactId)).orderBy(desc(communicationLog.createdAt));
+  }
+
+  async getCommunicationsByCampaign(campaignId: string): Promise<CommunicationLog[]> {
+    return db.select().from(communicationLog).where(eq(communicationLog.campaignId, campaignId)).orderBy(desc(communicationLog.createdAt));
   }
 
   async createCommunicationLog(log: InsertCommunicationLog): Promise<CommunicationLog> {
     const [created] = await db.insert(communicationLog).values(log).returning();
     return created;
+  }
+
+  async deleteCommunication(id: string): Promise<boolean> {
+    const result = await db.delete(communicationLog).where(eq(communicationLog.id, id));
+    return result.rowCount > 0;
   }
 }
 

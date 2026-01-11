@@ -1,0 +1,429 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { 
+  Building2, User, Target, Package, Truck, MessageSquare, 
+  Mail, Phone, Calendar, DollarSign, Edit, Trash2, Plus,
+  CheckCircle2, Clock, AlertCircle, X
+} from "lucide-react";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+
+interface EntityDetailDrawerProps {
+  entityType: "lead" | "campaign" | "organization";
+  entityId: string | null;
+  open: boolean;
+  onClose: () => void;
+  onEdit?: (entityType: string, entityId: string) => void;
+}
+
+const leadStatusColors: Record<string, string> = {
+  new: "bg-blue-500",
+  contacted: "bg-amber-500",
+  qualified: "bg-purple-500",
+  converted: "bg-green-500",
+  lost: "bg-gray-500",
+};
+
+const campaignStatusColors: Record<string, string> = {
+  pending: "bg-gray-400",
+  active: "bg-blue-500",
+  collecting: "bg-indigo-500",
+  submitted: "bg-amber-500",
+  production: "bg-orange-500",
+  scheduled: "bg-purple-500",
+  delivered: "bg-teal-500",
+  completed: "bg-green-500",
+};
+
+export function EntityDetailDrawer({ 
+  entityType, 
+  entityId, 
+  open, 
+  onClose,
+  onEdit 
+}: EntityDetailDrawerProps) {
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState("overview");
+
+  const { data: contact, isLoading: contactLoading } = useQuery({
+    queryKey: ["/api/contacts", entityId],
+    queryFn: () => fetch(`/api/contacts/${entityId}`).then(r => r.json()),
+    enabled: entityType === "lead" && !!entityId,
+  });
+
+  const { data: campaign, isLoading: campaignLoading } = useQuery({
+    queryKey: ["/api/campaigns", entityId],
+    queryFn: () => fetch(`/api/campaigns/${entityId}`).then(r => r.json()),
+    enabled: entityType === "campaign" && !!entityId,
+  });
+
+  const organizationId = entityType === "lead" 
+    ? contact?.organizationId 
+    : entityType === "campaign" 
+      ? campaign?.organizationId 
+      : entityId;
+  const { data: organization, isLoading: orgLoading } = useQuery({
+    queryKey: ["/api/organizations", organizationId],
+    queryFn: () => fetch(`/api/organizations/${organizationId}`).then(r => r.json()),
+    enabled: (entityType === "organization" && !!entityId) || 
+             (entityType === "lead" && !!contact?.organizationId) ||
+             (entityType === "campaign" && !!campaign?.organizationId),
+  });
+
+  const { data: communications = [] } = useQuery({
+    queryKey: ["/api/communications/contact", entityType === "lead" ? entityId : null],
+    queryFn: () => fetch(`/api/communications/contact/${entityId}`).then(r => r.json()),
+    enabled: entityType === "lead" && !!entityId,
+  });
+
+  const { data: campaignOrders = [] } = useQuery({
+    queryKey: ["/api/orders/campaign", entityType === "campaign" ? entityId : null],
+    queryFn: () => fetch(`/api/orders/campaign/${entityId}`).then(r => r.json()),
+    enabled: entityType === "campaign" && !!entityId,
+  });
+
+  const { data: campaignCommunications = [] } = useQuery({
+    queryKey: ["/api/communications/campaign", entityType === "campaign" ? entityId : null],
+    queryFn: () => fetch(`/api/communications/campaign/${entityId}`).then(r => r.json()),
+    enabled: entityType === "campaign" && !!entityId,
+  });
+
+  const isLoading = contactLoading || campaignLoading || orgLoading;
+
+  const formatDate = (date: string | null) => {
+    if (!date) return "Not set";
+    return new Date(date).toLocaleDateString();
+  };
+
+  const formatCurrency = (amount: string | null) => {
+    if (!amount) return "$0.00";
+    return `$${parseFloat(amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+  };
+
+  const renderLeadDetail = () => {
+    if (!contact) return null;
+    
+    return (
+      <>
+        <SheetHeader className="pb-4">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <SheetTitle className="text-xl">
+                {contact.firstName} {contact.lastName}
+              </SheetTitle>
+              <SheetDescription className="flex items-center gap-2 mt-1">
+                <Building2 className="w-4 h-4" />
+                {organization?.name || "Unknown Organization"}
+              </SheetDescription>
+            </div>
+            <Badge 
+              variant="secondary" 
+              className={`text-white ${leadStatusColors[contact.leadStatus] || 'bg-gray-500'}`}
+            >
+              {contact.leadStatus || "new"}
+            </Badge>
+          </div>
+        </SheetHeader>
+
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="communications">Activity</TabsTrigger>
+            <TabsTrigger value="campaigns">Campaigns</TabsTrigger>
+          </TabsList>
+
+          <ScrollArea className="flex-1 mt-4">
+            <TabsContent value="overview" className="space-y-4 mt-0">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <User className="w-4 h-4" />
+                    Contact Information
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex items-center gap-2 text-sm">
+                    <Mail className="w-4 h-4 text-muted-foreground" />
+                    <span>{contact.email}</span>
+                  </div>
+                  {contact.phone && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <Phone className="w-4 h-4 text-muted-foreground" />
+                      <span>{contact.phone}</span>
+                    </div>
+                  )}
+                  {contact.role && (
+                    <div className="text-sm">
+                      <span className="text-muted-foreground">Role:</span> {contact.role}
+                    </div>
+                  )}
+                  {contact.leadSource && (
+                    <div className="text-sm">
+                      <span className="text-muted-foreground">Source:</span> {contact.leadSource}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {organization && (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <Building2 className="w-4 h-4" />
+                      Organization
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2 text-sm">
+                    <div className="font-medium">{organization.name}</div>
+                    {organization.type && (
+                      <Badge variant="outline">{organization.type}</Badge>
+                    )}
+                    {organization.address && (
+                      <div className="text-muted-foreground">
+                        {organization.address}, {organization.city}, {organization.state} {organization.zipCode}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {contact.notes && (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm">Notes</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-muted-foreground">{contact.notes}</p>
+                  </CardContent>
+                </Card>
+              )}
+            </TabsContent>
+
+            <TabsContent value="communications" className="space-y-3 mt-0">
+              {communications.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground text-sm">
+                  No communication history
+                </div>
+              ) : (
+                communications.map((comm: any) => (
+                  <Card key={comm.id} className="hover-elevate">
+                    <CardContent className="p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <MessageSquare className="w-4 h-4 text-muted-foreground" />
+                          <span className="text-sm font-medium">{comm.subject || "No subject"}</span>
+                        </div>
+                        <Badge variant="outline" className="text-xs">
+                          {comm.type}
+                        </Badge>
+                      </div>
+                      {comm.content && (
+                        <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{comm.content}</p>
+                      )}
+                      <div className="text-xs text-muted-foreground mt-2">
+                        {formatDate(comm.createdAt)}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </TabsContent>
+
+            <TabsContent value="campaigns" className="space-y-3 mt-0">
+              <div className="text-center py-8 text-muted-foreground text-sm">
+                View campaigns associated with this contact
+              </div>
+            </TabsContent>
+          </ScrollArea>
+        </Tabs>
+      </>
+    );
+  };
+
+  const renderCampaignDetail = () => {
+    if (!campaign) return null;
+
+    return (
+      <>
+        <SheetHeader className="pb-4">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <SheetTitle className="text-xl">{campaign.name}</SheetTitle>
+              <SheetDescription className="mt-1">
+                Campaign Details
+              </SheetDescription>
+            </div>
+            <Badge 
+              variant="secondary" 
+              className={`text-white ${campaignStatusColors[campaign.status] || 'bg-gray-500'}`}
+            >
+              {campaign.status || "pending"}
+            </Badge>
+          </div>
+        </SheetHeader>
+
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1">
+          <TabsList className="grid w-full grid-cols-4">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="orders">Orders</TabsTrigger>
+            <TabsTrigger value="delivery">Delivery</TabsTrigger>
+            <TabsTrigger value="communications">Activity</TabsTrigger>
+          </TabsList>
+
+          <ScrollArea className="flex-1 mt-4">
+            <TabsContent value="overview" className="space-y-4 mt-0">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Target className="w-4 h-4" />
+                    Campaign Details
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Goal:</span>
+                      <div className="font-medium">{formatCurrency(campaign.goalAmount)}</div>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Participants:</span>
+                      <div className="font-medium">{campaign.participantCount || 0}</div>
+                    </div>
+                  </div>
+                  <Separator />
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Start Date:</span>
+                      <div>{formatDate(campaign.startDate)}</div>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">End Date:</span>
+                      <div>{formatDate(campaign.endDate)}</div>
+                    </div>
+                  </div>
+                  {campaign.expectedDeliveryDate && (
+                    <div className="text-sm">
+                      <span className="text-muted-foreground">Expected Delivery:</span>
+                      <div>{formatDate(campaign.expectedDeliveryDate)}</div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {campaign.notes && (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm">Notes</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-muted-foreground">{campaign.notes}</p>
+                  </CardContent>
+                </Card>
+              )}
+            </TabsContent>
+
+            <TabsContent value="orders" className="space-y-3 mt-0">
+              {campaignOrders.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground text-sm">
+                  No orders yet
+                </div>
+              ) : (
+                campaignOrders.map((order: any) => (
+                  <Card key={order.id} className="hover-elevate">
+                    <CardContent className="p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-medium text-sm">{order.orderNumber}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {formatCurrency(order.total)}
+                          </div>
+                        </div>
+                        <Badge variant="outline" className="text-xs">
+                          {order.status}
+                        </Badge>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </TabsContent>
+
+            <TabsContent value="delivery" className="space-y-4 mt-0">
+              <div className="text-center py-8 text-muted-foreground text-sm">
+                Delivery information will appear here
+              </div>
+            </TabsContent>
+
+            <TabsContent value="communications" className="space-y-3 mt-0">
+              {campaignCommunications.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground text-sm">
+                  No communication history
+                </div>
+              ) : (
+                campaignCommunications.map((comm: any) => (
+                  <Card key={comm.id} className="hover-elevate">
+                    <CardContent className="p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <MessageSquare className="w-4 h-4 text-muted-foreground" />
+                          <span className="text-sm font-medium">{comm.subject || "No subject"}</span>
+                        </div>
+                        <Badge variant="outline" className="text-xs">
+                          {comm.type}
+                        </Badge>
+                      </div>
+                      {comm.content && (
+                        <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{comm.content}</p>
+                      )}
+                      <div className="text-xs text-muted-foreground mt-2">
+                        {formatDate(comm.createdAt)}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </TabsContent>
+          </ScrollArea>
+        </Tabs>
+      </>
+    );
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="w-full sm:max-w-lg flex flex-col" data-testid="entity-detail-drawer">
+        {isLoading ? (
+          <div className="flex items-center justify-center h-full">
+            <div className="text-muted-foreground">Loading...</div>
+          </div>
+        ) : entityType === "lead" ? (
+          renderLeadDetail()
+        ) : entityType === "campaign" ? (
+          renderCampaignDetail()
+        ) : null}
+
+        <div className="flex items-center gap-2 pt-4 border-t mt-auto">
+          <Button 
+            variant="outline" 
+            className="flex-1 gap-2"
+            onClick={() => onEdit?.(entityType, entityId!)}
+            data-testid="button-edit-entity"
+          >
+            <Edit className="w-4 h-4" />
+            Edit
+          </Button>
+          <Button variant="ghost" onClick={onClose} data-testid="button-close-drawer">
+            Close
+          </Button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}

@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -12,8 +13,6 @@ import {
   TrendingUp,
   Package,
   Truck,
-  CheckCircle2,
-  Clock,
   DollarSign,
   ArrowLeft,
   ChevronRight,
@@ -21,8 +20,13 @@ import {
   Mail,
   Star,
   AlertCircle,
-  Calendar
+  Calendar,
+  Plus
 } from "lucide-react";
+import { EntityDetailDrawer } from "@/components/pipeline/EntityDetailDrawer";
+import { EntityContextMenu } from "@/components/pipeline/EntityContextMenu";
+import { EntityFormDialog } from "@/components/pipeline/EntityFormDialog";
+import { DeleteConfirmDialog } from "@/components/pipeline/DeleteConfirmDialog";
 
 interface PipelineMetrics {
   totalOrganizations: number;
@@ -102,14 +106,12 @@ function MetricCard({
   title, 
   value, 
   icon: Icon, 
-  subtitle,
-  color = "primary"
+  subtitle
 }: { 
   title: string; 
   value: string | number; 
   icon: React.ElementType; 
   subtitle?: string;
-  color?: string;
 }) {
   return (
     <Card className="hover-elevate" data-testid={`metric-${title.toLowerCase().replace(/\s+/g, '-')}`}>
@@ -120,8 +122,8 @@ function MetricCard({
             <p className="text-2xl font-bold text-foreground">{value}</p>
             {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
           </div>
-          <div className={`p-2 rounded-lg bg-${color}/10`}>
-            <Icon className={`w-5 h-5 text-${color}`} />
+          <div className="p-2 rounded-lg bg-primary/10">
+            <Icon className="w-5 h-5 text-primary" />
           </div>
         </div>
       </CardContent>
@@ -129,93 +131,152 @@ function MetricCard({
   );
 }
 
-function LeadCard({ lead }: { lead: LeadPipelineItem }) {
+interface LeadCardProps {
+  lead: LeadPipelineItem;
+  onViewDetails: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+function LeadCard({ lead, onViewDetails, onEdit, onDelete }: LeadCardProps) {
   return (
-    <Card className="hover-elevate" data-testid={`lead-card-${lead.id}`}>
-      <CardContent className="p-4 space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <h4 className="font-medium text-sm truncate">{lead.firstName} {lead.lastName}</h4>
-            <p className="text-xs text-muted-foreground truncate">{lead.organizationName}</p>
-          </div>
-          <Badge 
-            variant="secondary" 
-            className={`text-xs text-white ${leadStatusColors[lead.leadStatus] || 'bg-gray-500'}`}
-          >
-            {leadStatusLabels[lead.leadStatus] || lead.leadStatus}
-          </Badge>
-        </div>
-        <div className="space-y-1 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1">
-            <Mail className="w-3 h-3" />
-            <span className="truncate">{lead.email}</span>
-          </div>
-          {lead.phone && (
-            <div className="flex items-center gap-1">
-              <Phone className="w-3 h-3" />
-              <span>{lead.phone}</span>
+    <EntityContextMenu
+      entityType="lead"
+      entityId={lead.id}
+      entityData={{ leadStatus: lead.leadStatus }}
+      onViewDetails={onViewDetails}
+      onEdit={onEdit}
+      onDelete={onDelete}
+    >
+      <Card 
+        className="hover-elevate cursor-pointer" 
+        data-testid={`lead-card-${lead.id}`}
+        onClick={onViewDetails}
+      >
+        <CardContent className="p-4 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <h4 className="font-medium text-sm truncate">{lead.firstName} {lead.lastName}</h4>
+              <p className="text-xs text-muted-foreground truncate">{lead.organizationName}</p>
             </div>
-          )}
-        </div>
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-muted-foreground">{lead.organizationType}</span>
-          <span className="text-muted-foreground">{lead.leadSource}</span>
-        </div>
-      </CardContent>
-    </Card>
+            <Badge 
+              variant="secondary" 
+              className={`text-xs text-white ${leadStatusColors[lead.leadStatus] || 'bg-gray-500'}`}
+            >
+              {leadStatusLabels[lead.leadStatus] || lead.leadStatus}
+            </Badge>
+          </div>
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <div className="flex items-center gap-1">
+              <Mail className="w-3 h-3" />
+              <span className="truncate">{lead.email}</span>
+            </div>
+            {lead.phone && (
+              <div className="flex items-center gap-1">
+                <Phone className="w-3 h-3" />
+                <span>{lead.phone}</span>
+              </div>
+            )}
+          </div>
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">{lead.organizationType}</span>
+            <span className="text-muted-foreground">{lead.leadSource}</span>
+          </div>
+        </CardContent>
+      </Card>
+    </EntityContextMenu>
   );
 }
 
-function CampaignCard({ campaign }: { campaign: CampaignPipelineItem }) {
+interface CampaignCardProps {
+  campaign: CampaignPipelineItem;
+  onViewDetails: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+function CampaignCard({ campaign, onViewDetails, onEdit, onDelete }: CampaignCardProps) {
   const goalAmount = parseFloat(campaign.goalAmount || "0");
   const orderTotal = parseFloat(campaign.orderTotal || "0");
   const progress = goalAmount > 0 ? Math.min((orderTotal / goalAmount) * 100, 100) : 0;
 
   return (
-    <Card className="hover-elevate" data-testid={`campaign-card-${campaign.id}`}>
-      <CardContent className="p-4 space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <h4 className="font-medium text-sm truncate">{campaign.name}</h4>
-            <p className="text-xs text-muted-foreground truncate">{campaign.organizationName}</p>
-          </div>
-          <Badge 
-            variant="secondary" 
-            className={`text-xs text-white ${campaignStatusColors[campaign.status] || 'bg-gray-500'}`}
-          >
-            {campaignStatusLabels[campaign.status] || campaign.status}
-          </Badge>
-        </div>
-        
-        {goalAmount > 0 && (
-          <div className="space-y-1">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">Progress</span>
-              <span className="font-medium">${orderTotal.toFixed(0)} / ${goalAmount.toFixed(0)}</span>
+    <EntityContextMenu
+      entityType="campaign"
+      entityId={campaign.id}
+      entityData={{ status: campaign.status }}
+      onViewDetails={onViewDetails}
+      onEdit={onEdit}
+      onDelete={onDelete}
+    >
+      <Card 
+        className="hover-elevate cursor-pointer" 
+        data-testid={`campaign-card-${campaign.id}`}
+        onClick={onViewDetails}
+      >
+        <CardContent className="p-4 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <h4 className="font-medium text-sm truncate">{campaign.name}</h4>
+              <p className="text-xs text-muted-foreground truncate">{campaign.organizationName}</p>
             </div>
-            <Progress value={progress} className="h-2" />
+            <Badge 
+              variant="secondary" 
+              className={`text-xs text-white ${campaignStatusColors[campaign.status] || 'bg-gray-500'}`}
+            >
+              {campaignStatusLabels[campaign.status] || campaign.status}
+            </Badge>
           </div>
-        )}
-        
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <div className="flex items-center gap-1">
-            <Users className="w-3 h-3" />
-            <span>{campaign.participantCount || 0} participants</span>
-          </div>
-          {campaign.expectedDeliveryDate && (
-            <div className="flex items-center gap-1">
-              <Calendar className="w-3 h-3" />
-              <span>{new Date(campaign.expectedDeliveryDate).toLocaleDateString()}</span>
+          
+          {goalAmount > 0 && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">Progress</span>
+                <span className="font-medium">${orderTotal.toFixed(0)} / ${goalAmount.toFixed(0)}</span>
+              </div>
+              <Progress value={progress} className="h-2" />
             </div>
           )}
-        </div>
-      </CardContent>
-    </Card>
+          
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <div className="flex items-center gap-1">
+              <Users className="w-3 h-3" />
+              <span>{campaign.participantCount || 0} participants</span>
+            </div>
+            {campaign.expectedDeliveryDate && (
+              <div className="flex items-center gap-1">
+                <Calendar className="w-3 h-3" />
+                <span>{new Date(campaign.expectedDeliveryDate).toLocaleDateString()}</span>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </EntityContextMenu>
   );
 }
 
 export default function Pipeline() {
-  const { data: metrics, isLoading: metricsLoading } = useQuery<PipelineMetrics>({
+  const [drawerState, setDrawerState] = useState<{
+    open: boolean;
+    entityType: "lead" | "campaign" | "organization";
+    entityId: string | null;
+  }>({ open: false, entityType: "lead", entityId: null });
+
+  const [formState, setFormState] = useState<{
+    open: boolean;
+    entityType: "contact" | "campaign" | "organization";
+    entityId: string | null;
+  }>({ open: false, entityType: "contact", entityId: null });
+
+  const [deleteState, setDeleteState] = useState<{
+    open: boolean;
+    entityType: "contact" | "campaign" | "organization";
+    entityId: string | null;
+    entityName?: string;
+  }>({ open: false, entityType: "contact", entityId: null });
+
+  const { data: metrics } = useQuery<PipelineMetrics>({
     queryKey: ["/api/pipeline/metrics"],
   });
 
@@ -227,7 +288,6 @@ export default function Pipeline() {
     queryKey: ["/api/pipeline/campaigns"],
   });
 
-  // Group leads by status
   const leadsByStatus = (leads || []).reduce((acc, lead) => {
     const status = lead.leadStatus || "new";
     if (!acc[status]) acc[status] = [];
@@ -235,7 +295,6 @@ export default function Pipeline() {
     return acc;
   }, {} as Record<string, LeadPipelineItem[]>);
 
-  // Group campaigns by status
   const campaignsByStatus = (campaigns || []).reduce((acc, campaign) => {
     const status = campaign.status || "pending";
     if (!acc[status]) acc[status] = [];
@@ -245,6 +304,40 @@ export default function Pipeline() {
 
   const leadStatuses = ["new", "contacted", "qualified", "converted"];
   const campaignStatuses = ["pending", "active", "collecting", "submitted", "production", "scheduled", "delivered", "completed"];
+
+  const openLeadDetails = (leadId: string) => {
+    setDrawerState({ open: true, entityType: "lead", entityId: leadId });
+  };
+
+  const openCampaignDetails = (campaignId: string) => {
+    setDrawerState({ open: true, entityType: "campaign", entityId: campaignId });
+  };
+
+  const openLeadEdit = (leadId: string) => {
+    setFormState({ open: true, entityType: "contact", entityId: leadId });
+  };
+
+  const openCampaignEdit = (campaignId: string) => {
+    setFormState({ open: true, entityType: "campaign", entityId: campaignId });
+  };
+
+  const openLeadDelete = (lead: LeadPipelineItem) => {
+    setDeleteState({ 
+      open: true, 
+      entityType: "contact", 
+      entityId: lead.id,
+      entityName: `${lead.firstName} ${lead.lastName}`
+    });
+  };
+
+  const openCampaignDelete = (campaign: CampaignPipelineItem) => {
+    setDeleteState({ 
+      open: true, 
+      entityType: "campaign", 
+      entityId: campaign.id,
+      entityName: campaign.name
+    });
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -270,12 +363,27 @@ export default function Pipeline() {
                 </p>
               </div>
             </div>
-            <Link href="/forms">
-              <Button variant="outline" size="sm" className="gap-2" data-testid="button-new-lead">
-                New Lead
-                <ChevronRight className="w-4 h-4" />
+            <div className="flex items-center gap-2">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="gap-2"
+                onClick={() => setFormState({ open: true, entityType: "contact", entityId: null })}
+                data-testid="button-add-lead"
+              >
+                <Plus className="w-4 h-4" />
+                Lead
               </Button>
-            </Link>
+              <Button 
+                size="sm" 
+                className="gap-2"
+                onClick={() => setFormState({ open: true, entityType: "campaign", entityId: null })}
+                data-testid="button-add-campaign"
+              >
+                <Plus className="w-4 h-4" />
+                Campaign
+              </Button>
+            </div>
           </div>
         </div>
       </header>
@@ -285,11 +393,10 @@ export default function Pipeline() {
           <div className="space-y-2">
             <h2 className="text-2xl font-bold text-foreground">Pipeline Dashboard</h2>
             <p className="text-muted-foreground">
-              Track fundraisers across all stages from lead capture to completion
+              Track fundraisers across all stages. Click cards to view details, right-click for quick actions.
             </p>
           </div>
 
-          {/* Metrics Grid */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             <MetricCard
               title="Organizations"
@@ -329,7 +436,6 @@ export default function Pipeline() {
             />
           </div>
 
-          {/* Pipeline Views */}
           <Tabs defaultValue="leads" className="w-full">
             <TabsList className="grid w-full grid-cols-2 md:w-auto md:inline-grid" data-testid="pipeline-tabs">
               <TabsTrigger value="leads" className="gap-2">
@@ -360,7 +466,13 @@ export default function Pipeline() {
                       </div>
                       <div className="space-y-2 min-h-32">
                         {(leadsByStatus[status] || []).map((lead) => (
-                          <LeadCard key={lead.id} lead={lead} />
+                          <LeadCard 
+                            key={lead.id} 
+                            lead={lead}
+                            onViewDetails={() => openLeadDetails(lead.id)}
+                            onEdit={() => openLeadEdit(lead.id)}
+                            onDelete={() => openLeadDelete(lead)}
+                          />
                         ))}
                         {(leadsByStatus[status] || []).length === 0 && (
                           <div className="text-center py-8 text-xs text-muted-foreground border border-dashed rounded-lg">
@@ -393,7 +505,13 @@ export default function Pipeline() {
                         </div>
                         <div className="space-y-2 min-h-32">
                           {(campaignsByStatus[status] || []).map((campaign) => (
-                            <CampaignCard key={campaign.id} campaign={campaign} />
+                            <CampaignCard 
+                              key={campaign.id} 
+                              campaign={campaign}
+                              onViewDetails={() => openCampaignDetails(campaign.id)}
+                              onEdit={() => openCampaignEdit(campaign.id)}
+                              onDelete={() => openCampaignDelete(campaign)}
+                            />
                           ))}
                           {(campaignsByStatus[status] || []).length === 0 && (
                             <div className="text-center py-8 text-xs text-muted-foreground border border-dashed rounded-lg">
@@ -409,7 +527,6 @@ export default function Pipeline() {
             </TabsContent>
           </Tabs>
 
-          {/* Quick Stats */}
           <div className="grid md:grid-cols-3 gap-6" data-testid="quick-stats">
             <Card>
               <CardHeader>
@@ -422,7 +539,7 @@ export default function Pipeline() {
                 <div className="flex items-center gap-2">
                   <div className="flex">
                     {[1,2,3,4,5].map((s) => (
-                      <Star key={s} className={`w-4 h-4 ${s <= 4.5 ? 'fill-primary text-primary' : 'text-muted'}`} />
+                      <Star key={s} className={`w-4 h-4 ${s <= 4 ? 'fill-primary text-primary' : 'text-muted'}`} />
                     ))}
                   </div>
                   <span className="text-sm font-medium">4.5 avg rating</span>
@@ -467,6 +584,36 @@ export default function Pipeline() {
           </p>
         </div>
       </footer>
+
+      <EntityDetailDrawer
+        entityType={drawerState.entityType}
+        entityId={drawerState.entityId}
+        open={drawerState.open}
+        onClose={() => setDrawerState({ ...drawerState, open: false })}
+        onEdit={(type, id) => {
+          setDrawerState({ ...drawerState, open: false });
+          setFormState({ 
+            open: true, 
+            entityType: type === "lead" ? "contact" : type as any, 
+            entityId: id 
+          });
+        }}
+      />
+
+      <EntityFormDialog
+        entityType={formState.entityType}
+        entityId={formState.entityId}
+        open={formState.open}
+        onClose={() => setFormState({ ...formState, open: false })}
+      />
+
+      <DeleteConfirmDialog
+        entityType={deleteState.entityType}
+        entityId={deleteState.entityId}
+        entityName={deleteState.entityName}
+        open={deleteState.open}
+        onClose={() => setDeleteState({ ...deleteState, open: false })}
+      />
     </div>
   );
 }
