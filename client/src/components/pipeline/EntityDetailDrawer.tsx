@@ -10,7 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { 
   Building2, User, Target, Package, Truck, MessageSquare, 
   Mail, Phone, Calendar, DollarSign, Edit, Trash2, Plus,
-  CheckCircle2, Clock, AlertCircle, X
+  CheckCircle2, Clock, AlertCircle, X, MapPin, ExternalLink
 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -107,6 +107,14 @@ export function EntityDetailDrawer({
     return `$${parseFloat(amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
   };
 
+  const getGoogleMapsUrl = (org: any) => {
+    if (!org) return null;
+    const addressParts = [org.address, org.city, org.state, org.zipCode].filter(Boolean);
+    if (addressParts.length === 0) return null;
+    const query = encodeURIComponent(addressParts.join(", "));
+    return `https://www.google.com/maps/search/?api=1&query=${query}`;
+  };
+
   const renderLeadDetail = () => {
     if (!contact) return null;
     
@@ -186,8 +194,28 @@ export function EntityDetailDrawer({
                       <Badge variant="outline">{organization.type}</Badge>
                     )}
                     {organization.address && (
-                      <div className="text-muted-foreground">
-                        {organization.address}, {organization.city}, {organization.state} {organization.zipCode}
+                      <div className="flex items-start gap-2">
+                        <MapPin className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                        <div>
+                          <div className="text-muted-foreground">
+                            {organization.address}
+                          </div>
+                          <div className="text-muted-foreground">
+                            {organization.city}, {organization.state} {organization.zipCode}
+                          </div>
+                          {getGoogleMapsUrl(organization) && (
+                            <a
+                              href={getGoogleMapsUrl(organization)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-primary hover:underline mt-1"
+                              data-testid="link-google-maps"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              View on Google Maps
+                            </a>
+                          )}
+                        </div>
                       </div>
                     )}
                   </CardContent>
@@ -316,6 +344,48 @@ export function EntityDetailDrawer({
                   )}
                 </CardContent>
               </Card>
+
+              {organization && (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <Building2 className="w-4 h-4" />
+                      Organization
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2 text-sm">
+                    <div className="font-medium">{organization.name}</div>
+                    {organization.type && (
+                      <Badge variant="outline">{organization.type}</Badge>
+                    )}
+                    {organization.address && (
+                      <div className="flex items-start gap-2">
+                        <MapPin className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                        <div>
+                          <div className="text-muted-foreground">
+                            {organization.address}
+                          </div>
+                          <div className="text-muted-foreground">
+                            {organization.city}, {organization.state} {organization.zipCode}
+                          </div>
+                          {getGoogleMapsUrl(organization) && (
+                            <a
+                              href={getGoogleMapsUrl(organization)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-primary hover:underline mt-1"
+                              data-testid="link-campaign-google-maps"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              View on Google Maps
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
 
               {campaign.notes && (
                 <Card>
