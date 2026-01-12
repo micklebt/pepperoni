@@ -1225,6 +1225,18 @@ export async function registerRoutes(
 
   app.delete("/api/orders/:id", async (req: Request, res: Response) => {
     try {
+      // Only allow deletion of draft or cancelled orders
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      if (!['draft', 'cancelled'].includes(order.status)) {
+        return res.status(400).json({ 
+          error: "Only draft or cancelled orders can be deleted. Use archive for other orders." 
+        });
+      }
+      
       const deleted = await storage.deleteOrder(req.params.id);
       if (!deleted) {
         return res.status(404).json({ error: "Order not found" });
@@ -1234,6 +1246,69 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting order:", error);
       res.status(500).json({ error: "Failed to delete order" });
+    }
+  });
+
+  // Cancel an order
+  app.put("/api/orders/:id/cancel", async (req: Request, res: Response) => {
+    try {
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      // Cannot cancel archived or already cancelled orders
+      if (order.status === 'archived' || order.status === 'cancelled') {
+        return res.status(400).json({ error: `Cannot cancel an ${order.status} order` });
+      }
+      
+      const updated = await storage.updateOrder(req.params.id, { status: 'cancelled' });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error cancelling order:", error);
+      res.status(500).json({ error: "Failed to cancel order" });
+    }
+  });
+
+  // Archive an order (soft delete)
+  app.put("/api/orders/:id/archive", async (req: Request, res: Response) => {
+    try {
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      // Cannot archive already archived orders
+      if (order.status === 'archived') {
+        return res.status(400).json({ error: "Order is already archived" });
+      }
+      
+      const updated = await storage.updateOrder(req.params.id, { status: 'archived' });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error archiving order:", error);
+      res.status(500).json({ error: "Failed to archive order" });
+    }
+  });
+
+  // Restore an archived order
+  app.put("/api/orders/:id/restore", async (req: Request, res: Response) => {
+    try {
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      if (order.status !== 'archived') {
+        return res.status(400).json({ error: "Only archived orders can be restored" });
+      }
+      
+      // Restore to draft status
+      const updated = await storage.updateOrder(req.params.id, { status: 'draft' });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error restoring order:", error);
+      res.status(500).json({ error: "Failed to restore order" });
     }
   });
 
