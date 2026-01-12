@@ -139,6 +139,14 @@ export function OrderCollectionForm({ campaignId }: OrderCollectionFormProps) {
     order.status === 'draft' || order.status === 'submitted'
   );
 
+  // Auto-select the first existing order when orders are loaded
+  useEffect(() => {
+    if (editableOrders.length > 0 && !editingOrderId && !ordersLoading) {
+      // Automatically load the first editable order
+      setEditingOrderId(editableOrders[0].id);
+    }
+  }, [editableOrders, editingOrderId, ordersLoading]);
+
   const formSchema = createFormSchema(devModeState.enabled);
 
   const form = useForm<FormData>({
