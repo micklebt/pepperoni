@@ -6,7 +6,7 @@ import { z } from "zod";
 // Enums for status tracking
 export const leadStatusEnum = pgEnum('lead_status', ['new', 'contacted', 'qualified', 'converted', 'lost']);
 export const campaignStatusEnum = pgEnum('campaign_status', ['pending', 'active', 'collecting', 'submitted', 'production', 'scheduled', 'delivered', 'completed']);
-export const orderStatusEnum = pgEnum('order_status', ['draft', 'submitted', 'invoiced', 'paid', 'in_production', 'ready', 'delivered']);
+export const orderStatusEnum = pgEnum('order_status', ['draft', 'submitted', 'invoiced', 'paid', 'in_production', 'ready', 'delivered', 'cancelled', 'archived']);
 export const deliveryStatusEnum = pgEnum('delivery_status', ['scheduled', 'in_transit', 'delivered', 'confirmed', 'issue_reported']);
 export const paymentStatusEnum = pgEnum('payment_status', ['pending', 'invoiced', 'partial', 'paid', 'refunded']);
 
