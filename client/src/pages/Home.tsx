@@ -7,7 +7,7 @@ import { WorkflowSummary } from "@/components/WorkflowSummary";
 import { TechStackRecommendation } from "@/components/TechStackRecommendation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { NavHeader } from "@/components/NavHeader";
 import { 
   GitBranch, 
   Layers, 
@@ -33,31 +33,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-primary to-orange-600 rounded-xl flex items-center justify-center shadow-md">
-                <span className="text-primary-foreground font-bold text-xl">PR</span>
-              </div>
-              <div>
-                <h1 className="font-bold text-foreground text-lg sm:text-xl leading-tight">
-                  Pepperoni Rollers
-                </h1>
-                <p className="text-xs text-primary font-medium hidden sm:block">
-                  Let's Fundraise Together
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="hidden sm:flex">
-                Draft v1.0
-              </Badge>
-              <ThemeToggle />
-            </div>
-          </div>
-        </div>
-      </header>
+      <NavHeader />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="space-y-8">

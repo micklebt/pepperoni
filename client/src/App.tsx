@@ -5,16 +5,16 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import NotFound from "@/pages/not-found";
-import Home from "@/pages/Home";
+import About from "@/pages/Home";
 import Forms from "@/pages/Forms";
 import Pipeline from "@/pages/Pipeline";
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Home}/>
+      <Route path="/" component={Pipeline}/>
       <Route path="/forms" component={Forms}/>
-      <Route path="/pipeline" component={Pipeline}/>
+      <Route path="/about" component={About}/>
       <Route component={NotFound} />
     </Switch>
   );

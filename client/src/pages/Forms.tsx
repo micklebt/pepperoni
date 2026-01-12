@@ -4,18 +4,14 @@ import { LeadInquiryForm } from "@/components/forms/LeadInquiryForm";
 import { OrderCollectionForm } from "@/components/forms/OrderCollectionForm";
 import { FeedbackForm } from "@/components/forms/FeedbackForm";
 import { DeliveryTrackingForm } from "@/components/forms/DeliveryTrackingForm";
-import { Badge } from "@/components/ui/badge";
-import { Link } from "wouter";
+import { NavHeader } from "@/components/NavHeader";
 import { DevModeProvider } from "@/contexts/DevModeContext";
 import { DevModeToggle } from "@/components/DevModeToggle";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { 
   UserPlus, 
   ShoppingCart, 
   Truck, 
   MessageSquare,
-  ArrowLeft,
-  Sparkles,
   Phone,
   Mail,
   Globe,
@@ -35,38 +31,7 @@ export default function Forms() {
   return (
     <DevModeProvider>
       <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 gap-4">
-            <div className="flex items-center gap-3">
-              <Link href="/" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors" data-testid="link-back">
-                <ArrowLeft className="w-4 h-4" />
-                <span className="text-sm hidden sm:inline">Back to Workflow</span>
-              </Link>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-primary to-orange-600 rounded-xl flex items-center justify-center shadow-md">
-                <span className="text-primary-foreground font-bold text-xl">PR</span>
-              </div>
-              <div>
-                <h1 className="font-bold text-foreground text-lg sm:text-xl leading-tight">
-                  Pepperoni Rollers
-                </h1>
-                <p className="text-xs text-primary font-medium hidden sm:block">
-                  Let's Fundraise Together
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <ThemeToggle />
-              <Badge variant="outline" className="flex items-center gap-1">
-                <Sparkles className="w-3 h-3" />
-                Demo
-              </Badge>
-            </div>
-          </div>
-        </div>
-      </header>
+      <NavHeader />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="space-y-8">

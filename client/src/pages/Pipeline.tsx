@@ -60,7 +60,7 @@ import { StatusChangeConfirmDialog } from "@/components/pipeline/StatusChangeCon
 import { CommunicationComposer } from "@/components/pipeline/CommunicationComposer";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { NavHeader } from "@/components/NavHeader";
 
 interface PipelineMetrics {
   totalOrganizations: number;
@@ -732,64 +732,7 @@ export default function Pipeline() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 gap-4">
-            <div className="flex items-center gap-3">
-              <Link href="/" className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors" data-testid="link-back">
-                <ArrowLeft className="w-4 h-4" />
-                <span className="text-sm hidden sm:inline">Back to Workflow</span>
-              </Link>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 bg-gradient-to-br from-primary to-orange-600 rounded-xl flex items-center justify-center shadow-md">
-                <span className="text-primary-foreground font-bold text-xl">PR</span>
-              </div>
-              <div>
-                <h1 className="font-bold text-foreground text-lg sm:text-xl leading-tight">
-                  Pepperoni Rollers
-                </h1>
-                <p className="text-xs text-primary font-medium hidden sm:block">
-                  Let's Fundraise Together
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button 
-                size="sm" 
-                className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"
-                onClick={() => setComposerState({ open: true, contactId: null, organizationId: null, campaignId: null })}
-                data-testid="button-compose-communication"
-              >
-                <Mail className="w-4 h-4" />
-                <span className="hidden sm:inline">Compose Message</span>
-                <span className="sm:hidden">Message</span>
-              </Button>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                className="gap-2"
-                onClick={() => setFormState({ open: true, entityType: "contact", entityId: null })}
-                data-testid="button-add-lead"
-              >
-                <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">Lead</span>
-              </Button>
-              <Button 
-                variant="outline"
-                size="sm" 
-                className="gap-2"
-                onClick={() => setFormState({ open: true, entityType: "campaign", entityId: null })}
-                data-testid="button-add-campaign"
-              >
-                <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">Campaign</span>
-              </Button>
-              <ThemeToggle />
-            </div>
-          </div>
-        </div>
-      </header>
+      <NavHeader />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="space-y-8">
