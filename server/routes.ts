@@ -295,20 +295,31 @@ export async function registerRoutes(
   app.get("/api/health/products", async (req: Request, res: Response) => {
     try {
       const existingProducts = await db.select({ id: products.id, name: products.name }).from(products);
-      if (existingProducts.length === 0) {
-        // No products exist - seed them now
-        const baseProducts = [
-          { id: "prod-1", name: "Classic Pepperoni Roll", description: "Our signature recipe", sku: "PPR-001", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
-          { id: "prod-2", name: "Cheese Lovers Roll", description: "Extra mozzarella", sku: "PPR-002", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
-          { id: "prod-3", name: "Spicy Jalapeño Roll", description: "With jalapeño kick", sku: "PPR-003", unitPrice: "4.00", fundraiserPrice: "4.00", isActive: true },
-          { id: "prod-4", name: "Supreme Roll", description: "Loaded with toppings", sku: "PPR-004", unitPrice: "4.50", fundraiserPrice: "4.50", isActive: true },
-          { id: "prod-5", name: "Party Pack (12 rolls)", description: "Perfect for gatherings", sku: "PPR-PP12", unitPrice: "36.00", fundraiserPrice: "36.00", isActive: true },
-        ];
-        await db.insert(products).values(baseProducts);
-        const seeded = await db.select({ id: products.id, name: products.name }).from(products);
-        res.json({ status: "seeded", message: "Products were missing - seeded now", products: seeded });
+      const existingIds = new Set(existingProducts.map(p => p.id));
+      
+      // These are the REQUIRED product IDs that the frontend uses
+      const requiredProducts = [
+        { id: "prod-1", name: "Classic Pepperoni Roll", description: "Our signature recipe", sku: "PPR-001", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
+        { id: "prod-2", name: "Cheese Lovers Roll", description: "Extra mozzarella", sku: "PPR-002", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
+        { id: "prod-3", name: "Spicy Jalapeño Roll", description: "With jalapeño kick", sku: "PPR-003", unitPrice: "4.00", fundraiserPrice: "4.00", isActive: true },
+        { id: "prod-4", name: "Supreme Roll", description: "Loaded with toppings", sku: "PPR-004", unitPrice: "4.50", fundraiserPrice: "4.50", isActive: true },
+        { id: "prod-5", name: "Party Pack (12 rolls)", description: "Perfect for gatherings", sku: "PPR-PP12", unitPrice: "36.00", fundraiserPrice: "36.00", isActive: true },
+      ];
+      
+      // Check which required products are missing
+      const missingProducts = requiredProducts.filter(p => !existingIds.has(p.id));
+      
+      if (missingProducts.length > 0) {
+        await db.insert(products).values(missingProducts);
+        const updatedProducts = await db.select({ id: products.id, name: products.name }).from(products);
+        res.json({ 
+          status: "fixed", 
+          message: `Added ${missingProducts.length} missing required products (prod-1 through prod-5)`,
+          addedIds: missingProducts.map(p => p.id),
+          products: updatedProducts 
+        });
       } else {
-        res.json({ status: "ok", message: "All products exist", products: existingProducts });
+        res.json({ status: "ok", message: "All required products (prod-1 through prod-5) exist", products: existingProducts });
       }
     } catch (error: any) {
       console.error("Health check error:", error);
