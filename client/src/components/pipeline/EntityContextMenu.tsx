@@ -233,11 +233,11 @@ export function EntityContextMenu({
             <ContextMenuSeparator />
             <ContextMenuItem 
               className="gap-2" 
-              data-testid="context-add-order"
+              data-testid="context-add-revise-order"
               onClick={onAddOrder}
             >
               <Plus className="w-4 h-4" />
-              Add Order
+              Add/Revise Order
             </ContextMenuItem>
             <ContextMenuItem 
               className="gap-2" 
