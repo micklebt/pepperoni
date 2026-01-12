@@ -1824,5 +1824,32 @@ export async function registerRoutes(
     }
   });
 
+  // Gmail integration endpoints
+  app.get("/api/gmail/inbox", async (req: Request, res: Response) => {
+    try {
+      const { getInboxMessages } = await import("./gmail");
+      const maxResults = parseInt(req.query.maxResults as string) || 20;
+      const messages = await getInboxMessages(maxResults);
+      res.json(messages);
+    } catch (error: any) {
+      console.error("Error fetching Gmail inbox:", error);
+      if (error.message === 'Gmail not connected') {
+        res.status(401).json({ error: "Gmail not connected", connected: false });
+      } else {
+        res.status(500).json({ error: "Failed to fetch emails" });
+      }
+    }
+  });
+
+  app.get("/api/gmail/status", async (req: Request, res: Response) => {
+    try {
+      const { checkGmailConnection } = await import("./gmail");
+      const connected = await checkGmailConnection();
+      res.json({ connected });
+    } catch (error) {
+      res.json({ connected: false });
+    }
+  });
+
   return httpServer;
 }

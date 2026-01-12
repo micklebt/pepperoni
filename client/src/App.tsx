@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { GmailInboxPanel } from "@/components/GmailInboxPanel";
 import NotFound from "@/pages/not-found";
 import About from "@/pages/Home";
 import Forms from "@/pages/Forms";
@@ -42,6 +43,7 @@ function App() {
           <TooltipProvider>
             <Toaster />
             <Router />
+            <GmailInboxPanel />
           </TooltipProvider>
         </AuthProvider>
       </QueryClientProvider>
