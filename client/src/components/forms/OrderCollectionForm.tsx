@@ -595,6 +595,105 @@ export function OrderCollectionForm({ campaignId }: OrderCollectionFormProps) {
                 />
               </div>
 
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-semibold flex items-center gap-2">
+                    <Package className="w-5 h-5 text-primary" />
+                    Select Products
+                  </h3>
+                  <Badge variant="secondary">
+                    {itemCount} items selected
+                  </Badge>
+                </div>
+
+                <div className="space-y-3">
+                  {fields.map((field, index) => {
+                    const product = sampleProducts.find((p) => p.id === field.productId);
+                    const quantity = watchedItems[index]?.quantity || 0;
+                    const lineTotal = quantity * (product?.price || 0);
+                    
+                    return (
+                      <div
+                        key={field.id}
+                        className={`flex items-center gap-4 p-4 rounded-lg border transition-colors ${
+                          quantity > 0 
+                            ? "border-primary/30 bg-primary/5" 
+                            : "border-border bg-card"
+                        }`}
+                        data-testid={`product-row-${index}`}
+                      >
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-medium text-sm">{product?.name}</h4>
+                            {quantity > 0 && (
+                              <Badge variant="secondary" className="text-xs">
+                                ${lineTotal.toFixed(2)}
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground">{product?.description}</p>
+                          <p className="text-sm font-semibold text-primary mt-1">
+                            ${product?.price.toFixed(2)} each
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => updateQuantity(index, -1)}
+                            disabled={quantity === 0}
+                            data-testid={`button-decrease-${index}`}
+                          >
+                            <Minus className="w-4 h-4" />
+                          </Button>
+                          
+                          <Input
+                            type="number"
+                            min="0"
+                            className="w-16 text-center h-8"
+                            {...form.register(`items.${index}.quantity`, { valueAsNumber: true })}
+                            data-testid={`input-quantity-${index}`}
+                          />
+                          
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => updateQuantity(index, 1)}
+                            data-testid={`button-increase-${index}`}
+                          >
+                            <Plus className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <FormField
+                control={form.control}
+                name="notes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Order Notes</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder="Any special requests or delivery instructions..."
+                        className="min-h-20"
+                        {...field}
+                        data-testid="input-order-notes" 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               {/* Delivery State & Tax Section */}
               <div className="p-4 bg-muted/30 rounded-lg space-y-4">
                 <h3 className="font-semibold flex items-center gap-2">
@@ -729,105 +828,6 @@ export function OrderCollectionForm({ campaignId }: OrderCollectionFormProps) {
                   />
                 </div>
               </div>
-
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold flex items-center gap-2">
-                    <Package className="w-5 h-5 text-primary" />
-                    Select Products
-                  </h3>
-                  <Badge variant="secondary">
-                    {itemCount} items selected
-                  </Badge>
-                </div>
-
-                <div className="space-y-3">
-                  {fields.map((field, index) => {
-                    const product = sampleProducts.find((p) => p.id === field.productId);
-                    const quantity = watchedItems[index]?.quantity || 0;
-                    const lineTotal = quantity * (product?.price || 0);
-                    
-                    return (
-                      <div
-                        key={field.id}
-                        className={`flex items-center gap-4 p-4 rounded-lg border transition-colors ${
-                          quantity > 0 
-                            ? "border-primary/30 bg-primary/5" 
-                            : "border-border bg-card"
-                        }`}
-                        data-testid={`product-row-${index}`}
-                      >
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <h4 className="font-medium text-sm">{product?.name}</h4>
-                            {quantity > 0 && (
-                              <Badge variant="secondary" className="text-xs">
-                                ${lineTotal.toFixed(2)}
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="text-xs text-muted-foreground">{product?.description}</p>
-                          <p className="text-sm font-semibold text-primary mt-1">
-                            ${product?.price.toFixed(2)} each
-                          </p>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() => updateQuantity(index, -1)}
-                            disabled={quantity === 0}
-                            data-testid={`button-decrease-${index}`}
-                          >
-                            <Minus className="w-4 h-4" />
-                          </Button>
-                          
-                          <Input
-                            type="number"
-                            min="0"
-                            className="w-16 text-center h-8"
-                            {...form.register(`items.${index}.quantity`, { valueAsNumber: true })}
-                            data-testid={`input-quantity-${index}`}
-                          />
-                          
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() => updateQuantity(index, 1)}
-                            data-testid={`button-increase-${index}`}
-                          >
-                            <Plus className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <FormField
-                control={form.control}
-                name="notes"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Order Notes</FormLabel>
-                    <FormControl>
-                      <Textarea 
-                        placeholder="Any special requests or delivery instructions..."
-                        className="min-h-20"
-                        {...field}
-                        data-testid="input-order-notes" 
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
             </CardContent>
 
             <CardFooter className="flex-col space-y-4 bg-muted/30 border-t">

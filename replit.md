@@ -53,7 +53,7 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
   - Updates stay on form for continued editing; new orders show success screen
 - **State-Based Tax Calculation**:
   - West Virginia (WV): 7.5% tax automatically applied (required)
-  - Ohio (OH): 5.75% optional tax with opt-in toggle
+  - Ohio (OH): 6.5% optional tax with opt-in toggle
   - Pennsylvania (PA): 6% optional tax with opt-in toggle
   - Other states: No tax applied
 - **Optional Delivery Fees**:
