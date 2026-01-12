@@ -35,6 +35,7 @@ import {
   ArrowLeft,
   ChevronRight,
   ChevronDown,
+  ChevronUp,
   Phone,
   Mail,
   Star,
@@ -50,7 +51,8 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  Filter
+  Filter,
+  MessageSquare
 } from "lucide-react";
 import { EntityDetailDrawer } from "@/components/pipeline/EntityDetailDrawer";
 import { EntityContextMenu } from "@/components/pipeline/EntityContextMenu";
@@ -480,6 +482,9 @@ export default function Pipeline() {
     campaignId: string | null;
   }>({ open: false, contactId: null, organizationId: null, campaignId: null });
 
+  const [showMetrics, setShowMetrics] = useState(true);
+  const [showQuickStats, setShowQuickStats] = useState(true);
+
   const { data: metrics } = useQuery<PipelineMetrics>({
     queryKey: ["/api/pipeline/metrics"],
   });
@@ -748,43 +753,55 @@ export default function Pipeline() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            <MetricCard
-              title="Organizations"
-              value={metrics?.totalOrganizations || 0}
-              icon={Building2}
-              subtitle="Total partners"
-            />
-            <MetricCard
-              title="Contacts"
-              value={metrics?.totalContacts || 0}
-              icon={Users}
-              subtitle="All leads"
-            />
-            <MetricCard
-              title="Active Campaigns"
-              value={metrics?.activeCampaigns || 0}
-              icon={Target}
-              subtitle="In progress"
-            />
-            <MetricCard
-              title="Revenue"
-              value={`$${(metrics?.totalRevenue || 0).toLocaleString()}`}
-              icon={DollarSign}
-              subtitle="Total orders"
-            />
-            <MetricCard
-              title="Pending Orders"
-              value={metrics?.pendingOrders || 0}
-              icon={Package}
-              subtitle="Awaiting action"
-            />
-            <MetricCard
-              title="Deliveries"
-              value={metrics?.scheduledDeliveries || 0}
-              icon={Truck}
-              subtitle="Scheduled"
-            />
+          <div className="space-y-2">
+            <button 
+              onClick={() => setShowMetrics(!showMetrics)}
+              className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+              data-testid="button-toggle-metrics"
+            >
+              {showMetrics ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              <span>Key Metrics</span>
+            </button>
+            {showMetrics && (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                <MetricCard
+                  title="Organizations"
+                  value={metrics?.totalOrganizations || 0}
+                  icon={Building2}
+                  subtitle="Total partners"
+                />
+                <MetricCard
+                  title="Contacts"
+                  value={metrics?.totalContacts || 0}
+                  icon={Users}
+                  subtitle="All leads"
+                />
+                <MetricCard
+                  title="Active Campaigns"
+                  value={metrics?.activeCampaigns || 0}
+                  icon={Target}
+                  subtitle="In progress"
+                />
+                <MetricCard
+                  title="Revenue"
+                  value={`$${(metrics?.totalRevenue || 0).toLocaleString()}`}
+                  icon={DollarSign}
+                  subtitle="Total orders"
+                />
+                <MetricCard
+                  title="Pending Orders"
+                  value={metrics?.pendingOrders || 0}
+                  icon={Package}
+                  subtitle="Awaiting action"
+                />
+                <MetricCard
+                  title="Deliveries"
+                  value={metrics?.scheduledDeliveries || 0}
+                  icon={Truck}
+                  subtitle="Scheduled"
+                />
+              </div>
+            )}
           </div>
 
           <Tabs defaultValue="leads" className="w-full">
@@ -1060,6 +1077,21 @@ export default function Pipeline() {
                               <TableCell className="text-muted-foreground">{lead.leadSource || "-"}</TableCell>
                               <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                                 <div className="flex justify-end gap-1">
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-7 w-7"
+                                    onClick={() => setComposerState({ 
+                                      open: true, 
+                                      contactId: lead.id, 
+                                      organizationId: null, 
+                                      campaignId: null 
+                                    })}
+                                    title="Send message"
+                                    data-testid={`button-table-message-lead-${lead.id}`}
+                                  >
+                                    <MessageSquare className="h-3.5 w-3.5" />
+                                  </Button>
                                   {nextStatus && (
                                     <Button
                                       size="sm"
@@ -1424,6 +1456,21 @@ export default function Pipeline() {
                               </TableCell>
                               <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                                 <div className="flex justify-end gap-1">
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-7 w-7"
+                                    onClick={() => setComposerState({ 
+                                      open: true, 
+                                      contactId: null, 
+                                      organizationId: null, 
+                                      campaignId: campaign.id 
+                                    })}
+                                    title="Send message"
+                                    data-testid={`button-table-message-campaign-${campaign.id}`}
+                                  >
+                                    <MessageSquare className="h-3.5 w-3.5" />
+                                  </Button>
                                   {nextStatus && (
                                     <Button
                                       size="sm"
@@ -1467,52 +1514,64 @@ export default function Pipeline() {
             isPending={advanceLeadMutation.isPending || advanceCampaignMutation.isPending}
           />
 
-          <div className="grid md:grid-cols-3 gap-6" data-testid="quick-stats">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Star className="w-4 h-4 text-primary" />
-                  Recent Feedback
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <div className="flex">
-                    {[1,2,3,4,5].map((s) => (
-                      <Star key={s} className={`w-4 h-4 ${s <= 4 ? 'fill-primary text-primary' : 'text-muted'}`} />
-                    ))}
-                  </div>
-                  <span className="text-sm font-medium">4.5 avg rating</span>
-                </div>
-                <p className="text-xs text-muted-foreground">Based on 4 feedback responses</p>
-              </CardContent>
-            </Card>
+          <div className="space-y-2">
+            <button 
+              onClick={() => setShowQuickStats(!showQuickStats)}
+              className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+              data-testid="button-toggle-quick-stats"
+            >
+              {showQuickStats ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              <span>Quick Stats</span>
+            </button>
+            {showQuickStats && (
+              <div className="grid md:grid-cols-3 gap-6" data-testid="quick-stats">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Star className="w-4 h-4 text-primary" />
+                      Recent Feedback
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <div className="flex">
+                        {[1,2,3,4,5].map((s) => (
+                          <Star key={s} className={`w-4 h-4 ${s <= 4 ? 'fill-primary text-primary' : 'text-muted'}`} />
+                        ))}
+                      </div>
+                      <span className="text-sm font-medium">4.5 avg rating</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Based on 4 feedback responses</p>
+                  </CardContent>
+                </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-primary" />
-                  Conversion Rate
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <div className="text-2xl font-bold">43%</div>
-                <p className="text-xs text-muted-foreground">3 of 7 leads converted to campaigns</p>
-              </CardContent>
-            </Card>
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-primary" />
+                      Conversion Rate
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    <div className="text-2xl font-bold">43%</div>
+                    <p className="text-xs text-muted-foreground">3 of 7 leads converted to campaigns</p>
+                  </CardContent>
+                </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-amber-500" />
-                  Needs Attention
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <div className="text-2xl font-bold">2</div>
-                <p className="text-xs text-muted-foreground">1 new lead, 1 follow-up required</p>
-              </CardContent>
-            </Card>
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-500" />
+                      Needs Attention
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    <div className="text-2xl font-bold">2</div>
+                    <p className="text-xs text-muted-foreground">1 new lead, 1 follow-up required</p>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
           </div>
         </div>
       </main>
