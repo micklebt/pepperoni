@@ -1231,7 +1231,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Order not found" });
       }
       
-      if (!['draft', 'cancelled'].includes(order.status)) {
+      if (!order.status || !['draft', 'cancelled'].includes(order.status)) {
         return res.status(400).json({ 
           error: "Only draft or cancelled orders can be deleted. Use archive for other orders." 
         });

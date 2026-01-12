@@ -136,6 +136,7 @@ export const orderLineItems = pgTable("order_line_items", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   orderId: varchar("order_id").references(() => orders.id),
   productId: varchar("product_id").references(() => products.id),
+  productName: text("product_name"), // store product name at time of order
   quantity: integer("quantity").notNull(),
   unitPrice: decimal("unit_price", { precision: 10, scale: 2 }).notNull(),
   lineTotal: decimal("line_total", { precision: 10, scale: 2 }).notNull(),
