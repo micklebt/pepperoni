@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
 import { DevModeProvider } from "@/contexts/DevModeContext";
 import { DevModeToggle } from "@/components/DevModeToggle";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { 
   UserPlus, 
   ShoppingCart, 
@@ -56,10 +57,13 @@ export default function Forms() {
                 </p>
               </div>
             </div>
-            <Badge variant="outline" className="flex items-center gap-1">
-              <Sparkles className="w-3 h-3" />
-              Demo
-            </Badge>
+            <div className="flex items-center gap-3">
+              <ThemeToggle />
+              <Badge variant="outline" className="flex items-center gap-1">
+                <Sparkles className="w-3 h-3" />
+                Demo
+              </Badge>
+            </div>
           </div>
         </div>
       </header>

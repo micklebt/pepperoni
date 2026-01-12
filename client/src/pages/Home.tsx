@@ -7,6 +7,7 @@ import { WorkflowSummary } from "@/components/WorkflowSummary";
 import { TechStackRecommendation } from "@/components/TechStackRecommendation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { 
   GitBranch, 
   Layers, 
@@ -48,9 +49,12 @@ export default function Home() {
                 </p>
               </div>
             </div>
-            <Badge variant="outline" className="hidden sm:flex">
-              Draft v1.0
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="hidden sm:flex">
+                Draft v1.0
+              </Badge>
+              <ThemeToggle />
+            </div>
           </div>
         </div>
       </header>

@@ -60,6 +60,7 @@ import { StatusChangeConfirmDialog } from "@/components/pipeline/StatusChangeCon
 import { CommunicationComposer } from "@/components/pipeline/CommunicationComposer";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 interface PipelineMetrics {
   totalOrganizations: number;
@@ -784,6 +785,7 @@ export default function Pipeline() {
                 <Plus className="w-4 h-4" />
                 <span className="hidden sm:inline">Campaign</span>
               </Button>
+              <ThemeToggle />
             </div>
           </div>
         </div>
