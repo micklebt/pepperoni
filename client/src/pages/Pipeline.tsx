@@ -1024,13 +1024,14 @@ export default function Pipeline() {
                             )}
                           </div>
                         </TableHead>
+                        <TableHead className="w-10"></TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredLeads.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                          <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                             No leads match your filters
                           </TableCell>
                         </TableRow>
@@ -1075,23 +1076,25 @@ export default function Pipeline() {
                                 </Badge>
                               </TableCell>
                               <TableCell className="text-muted-foreground">{lead.leadSource || "-"}</TableCell>
+                              <TableCell className="w-10 text-center" onClick={(e) => e.stopPropagation()}>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-7 w-7"
+                                  onClick={() => setComposerState({ 
+                                    open: true, 
+                                    contactId: lead.id, 
+                                    organizationId: null, 
+                                    campaignId: null 
+                                  })}
+                                  title="Send message"
+                                  data-testid={`button-table-message-lead-${lead.id}`}
+                                >
+                                  <MessageSquare className="h-3.5 w-3.5" />
+                                </Button>
+                              </TableCell>
                               <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                                 <div className="flex justify-end gap-1">
-                                  <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    className="h-7 w-7"
-                                    onClick={() => setComposerState({ 
-                                      open: true, 
-                                      contactId: lead.id, 
-                                      organizationId: null, 
-                                      campaignId: null 
-                                    })}
-                                    title="Send message"
-                                    data-testid={`button-table-message-lead-${lead.id}`}
-                                  >
-                                    <MessageSquare className="h-3.5 w-3.5" />
-                                  </Button>
                                   {nextStatus && (
                                     <Button
                                       size="sm"
@@ -1380,13 +1383,14 @@ export default function Pipeline() {
                             )}
                           </div>
                         </TableHead>
+                        <TableHead className="w-10"></TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredCampaigns.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                          <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                             No campaigns match your filters
                           </TableCell>
                         </TableRow>
@@ -1454,23 +1458,25 @@ export default function Pipeline() {
                                   <span className="text-muted-foreground">-</span>
                                 )}
                               </TableCell>
+                              <TableCell className="w-10 text-center" onClick={(e) => e.stopPropagation()}>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-7 w-7"
+                                  onClick={() => setComposerState({ 
+                                    open: true, 
+                                    contactId: null, 
+                                    organizationId: null, 
+                                    campaignId: campaign.id 
+                                  })}
+                                  title="Send message"
+                                  data-testid={`button-table-message-campaign-${campaign.id}`}
+                                >
+                                  <MessageSquare className="h-3.5 w-3.5" />
+                                </Button>
+                              </TableCell>
                               <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                                 <div className="flex justify-end gap-1">
-                                  <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    className="h-7 w-7"
-                                    onClick={() => setComposerState({ 
-                                      open: true, 
-                                      contactId: null, 
-                                      organizationId: null, 
-                                      campaignId: campaign.id 
-                                    })}
-                                    title="Send message"
-                                    data-testid={`button-table-message-campaign-${campaign.id}`}
-                                  >
-                                    <MessageSquare className="h-3.5 w-3.5" />
-                                  </Button>
                                   {nextStatus && (
                                     <Button
                                       size="sm"
