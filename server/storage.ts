@@ -442,6 +442,37 @@ export class DatabaseStorage implements IStorage {
     const [updated] = await db.update(users).set(user).where(eq(users.id, id)).returning();
     return updated || undefined;
   }
+
+  async getUsers(): Promise<User[]> {
+    return db.select().from(users);
+  }
 }
 
 export const storage = new DatabaseStorage();
+
+import crypto from "crypto";
+
+function hashPassword(password: string): string {
+  return crypto.createHash("sha256").update(password).digest("hex");
+}
+
+export async function autoSeedIfEmpty(): Promise<void> {
+  const existingUsers = await storage.getUsers();
+  
+  if (existingUsers.length === 0) {
+    console.log("No users found. Auto-seeding admin user...");
+    
+    await db.insert(users).values({
+      id: crypto.randomUUID(),
+      username: "admin",
+      password: hashPassword("admin123"),
+      email: "admin@pepperonirollers.com",
+      role: "admin",
+      firstName: "Admin",
+      lastName: "User",
+      isActive: true,
+    });
+    
+    console.log("Admin user created successfully (username: admin, password: admin123)");
+  }
+}
