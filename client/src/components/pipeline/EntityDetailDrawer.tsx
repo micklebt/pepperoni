@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -52,6 +53,7 @@ export function EntityDetailDrawer({
   onAddContact
 }: EntityDetailDrawerProps) {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [activeTab, setActiveTab] = useState("overview");
 
   const { data: contact, isLoading: contactLoading } = useQuery({
@@ -594,7 +596,15 @@ export function EntityDetailDrawer({
                 </div>
               ) : (
                 campaignOrders.map((order: any) => (
-                  <Card key={order.id} className="hover-elevate">
+                  <Card 
+                    key={order.id} 
+                    className="hover-elevate cursor-pointer"
+                    onClick={() => {
+                      onClose();
+                      setLocation(`/forms?tab=order&campaignId=${entityId}&orderId=${order.id}`);
+                    }}
+                    data-testid={`order-card-${order.id}`}
+                  >
                     <CardContent className="p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -606,6 +616,10 @@ export function EntityDetailDrawer({
                         <Badge variant="outline" className="text-xs">
                           {order.status}
                         </Badge>
+                      </div>
+                      <div className="text-xs text-primary mt-2 flex items-center gap-1">
+                        <ExternalLink className="w-3 h-3" />
+                        Click to edit order
                       </div>
                     </CardContent>
                   </Card>

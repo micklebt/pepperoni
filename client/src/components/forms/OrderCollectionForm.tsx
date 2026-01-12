@@ -98,11 +98,12 @@ const sampleProducts = [
 
 interface OrderCollectionFormProps {
   campaignId?: string | null;
+  initialOrderId?: string | null;
 }
 
-export function OrderCollectionForm({ campaignId }: OrderCollectionFormProps) {
+export function OrderCollectionForm({ campaignId, initialOrderId }: OrderCollectionFormProps) {
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(initialOrderId || null);
   const { toast } = useToast();
   const { devModeState, getSampleData } = useDevMode();
 
@@ -139,13 +140,20 @@ export function OrderCollectionForm({ campaignId }: OrderCollectionFormProps) {
     order.status === 'draft' || order.status === 'submitted'
   );
 
-  // Auto-select the first existing order when orders are loaded
+  // Set editingOrderId from initialOrderId prop when provided
   useEffect(() => {
-    if (editableOrders.length > 0 && !editingOrderId && !ordersLoading) {
+    if (initialOrderId) {
+      setEditingOrderId(initialOrderId);
+    }
+  }, [initialOrderId]);
+
+  // Auto-select the first existing order when orders are loaded (only if no initialOrderId)
+  useEffect(() => {
+    if (editableOrders.length > 0 && !editingOrderId && !ordersLoading && !initialOrderId) {
       // Automatically load the first editable order
       setEditingOrderId(editableOrders[0].id);
     }
-  }, [editableOrders, editingOrderId, ordersLoading]);
+  }, [editableOrders, editingOrderId, ordersLoading, initialOrderId]);
 
   const formSchema = createFormSchema(devModeState.enabled);
 

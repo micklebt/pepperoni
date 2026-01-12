@@ -39,11 +39,13 @@ export default function Forms() {
 
   const [activeTab, setActiveTab] = useState(() => formTabs[0]?.id || "inquiry");
   const [campaignIdParam, setCampaignIdParam] = useState<string | null>(null);
+  const [orderIdParam, setOrderIdParam] = useState<string | null>(null);
   
   useEffect(() => {
     const params = new URLSearchParams(searchString);
     const tabParam = params.get("tab");
     const campaignId = params.get("campaignId");
+    const orderId = params.get("orderId");
     
     if (tabParam && formTabs.find(tab => tab.id === tabParam)) {
       setActiveTab(tabParam);
@@ -53,7 +55,11 @@ export default function Forms() {
       setCampaignIdParam(campaignId);
     }
     
-    if (tabParam || campaignId) {
+    if (orderId) {
+      setOrderIdParam(orderId);
+    }
+    
+    if (tabParam || campaignId || orderId) {
       setLocation("/forms", { replace: true });
     }
   }, [searchString, formTabs, setLocation]);
@@ -109,7 +115,7 @@ export default function Forms() {
               </TabsContent>
 
               <TabsContent value="order" className="mt-0">
-                <OrderCollectionForm campaignId={campaignIdParam} />
+                <OrderCollectionForm campaignId={campaignIdParam} initialOrderId={orderIdParam} />
               </TabsContent>
 
               <TabsContent value="delivery" className="mt-0">
