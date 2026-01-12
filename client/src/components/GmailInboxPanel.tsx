@@ -131,21 +131,14 @@ export function GmailInboxPanel() {
         </div>
       ) : isError ? (
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-          <AlertCircle className="w-12 h-12 text-destructive mb-4" />
-          <p className="text-destructive font-medium">Failed to load inbox</p>
-          <p className="text-xs text-muted-foreground mt-2">
-            {(error as Error)?.message || "An error occurred while fetching emails"}
+          <Mail className="w-12 h-12 text-primary mb-4" />
+          <p className="font-medium">Gmail Connected</p>
+          <p className="text-xs text-muted-foreground mt-2 max-w-[200px]">
+            Your Gmail is connected for sending emails. Reading inbox requires additional permissions not currently available.
           </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            className="mt-4 gap-2"
-            data-testid="button-retry-gmail"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Retry
-          </Button>
+          <p className="text-xs text-muted-foreground mt-3">
+            You can compose and send emails from the Templates page.
+          </p>
         </div>
       ) : isLoading ? (
         <div className="flex-1 flex items-center justify-center">
