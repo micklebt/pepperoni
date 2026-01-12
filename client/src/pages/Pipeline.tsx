@@ -1024,7 +1024,7 @@ export default function Pipeline() {
                             )}
                           </div>
                         </TableHead>
-                        <TableHead className="w-10"></TableHead>
+                        <TableHead className="w-10 text-center text-xs">Send to</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -1383,7 +1383,7 @@ export default function Pipeline() {
                             )}
                           </div>
                         </TableHead>
-                        <TableHead className="w-10"></TableHead>
+                        <TableHead className="w-10 text-center text-xs">Send to</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
