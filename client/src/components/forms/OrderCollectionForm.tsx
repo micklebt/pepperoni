@@ -44,7 +44,7 @@ const lineItemSchema = z.object({
 // State tax configuration
 const STATE_TAX_CONFIG: Record<string, { rate: number; required: boolean; label: string }> = {
   WV: { rate: 0.075, required: true, label: "West Virginia (7.5% required)" },
-  OH: { rate: 0.0575, required: false, label: "Ohio (5.75% optional)" },
+  OH: { rate: 0.065, required: false, label: "Ohio (6.5% optional)" },
   PA: { rate: 0.06, required: false, label: "Pennsylvania (6% optional)" },
   OTHER: { rate: 0, required: false, label: "Other State (no tax)" },
 };
@@ -677,7 +677,7 @@ export function OrderCollectionForm({ campaignId }: OrderCollectionFormProps) {
                       <FormItem>
                         <FormLabel className="flex items-center gap-2">
                           <Car className="w-4 h-4" />
-                          Trip Fee
+                          Trip Fee - Minimum Order Not Met
                         </FormLabel>
                         <FormControl>
                           <div className="relative">
