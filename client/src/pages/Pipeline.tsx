@@ -468,7 +468,17 @@ export default function Pipeline() {
     entityName?: string;
   }>({ open: false, entityType: "contact", entityId: null });
 
-  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+  // Use localStorage to persist view mode preference
+  const [viewMode, setViewMode] = useState<"cards" | "table">(() => {
+    const saved = localStorage.getItem("pipeline-view-mode");
+    return (saved === "cards" || saved === "table") ? saved : "table";
+  });
+  
+  // Use localStorage to persist pipeline tab preference
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    const saved = localStorage.getItem("pipeline-active-tab");
+    return (saved === "leads" || saved === "campaigns") ? saved : "leads";
+  });
   const [leadFilters, setLeadFilters] = useState({
     search: "",
     status: "all",
@@ -515,8 +525,9 @@ export default function Pipeline() {
     campaignId: string | null;
   }>({ open: false, contactId: null, organizationId: null, campaignId: null });
 
-  const [showMetrics, setShowMetrics] = useState(true);
-  const [showQuickStats, setShowQuickStats] = useState(true);
+  // Default metrics and quick stats to collapsed
+  const [showMetrics, setShowMetrics] = useState(false);
+  const [showQuickStats, setShowQuickStats] = useState(false);
 
   const { data: metrics } = useQuery<PipelineMetrics>({
     queryKey: ["/api/pipeline/metrics"],
@@ -868,13 +879,20 @@ export default function Pipeline() {
             )}
           </div>
 
-          <Tabs defaultValue="leads" className="w-full">
+          <Tabs 
+            value={activeTab} 
+            onValueChange={(value) => {
+              setActiveTab(value);
+              localStorage.setItem("pipeline-active-tab", value);
+            }} 
+            className="w-full"
+          >
             <TabsList className="grid w-full grid-cols-2 md:w-auto md:inline-grid" data-testid="pipeline-tabs">
-              <TabsTrigger value="leads" className="gap-2">
+              <TabsTrigger value="leads" className="gap-2" data-testid="tab-leads">
                 <Users className="w-4 h-4" />
                 Lead Pipeline
               </TabsTrigger>
-              <TabsTrigger value="campaigns" className="gap-2">
+              <TabsTrigger value="campaigns" className="gap-2" data-testid="tab-campaigns">
                 <Target className="w-4 h-4" />
                 Campaign Pipeline
               </TabsTrigger>
@@ -953,7 +971,10 @@ export default function Pipeline() {
                       variant={viewMode === "cards" ? "secondary" : "ghost"}
                       size="icon"
                       className="h-8 w-8 rounded-r-none"
-                      onClick={() => setViewMode("cards")}
+                      onClick={() => {
+                        setViewMode("cards");
+                        localStorage.setItem("pipeline-view-mode", "cards");
+                      }}
                       data-testid="button-view-cards"
                     >
                       <LayoutGrid className="h-4 w-4" />
@@ -962,7 +983,10 @@ export default function Pipeline() {
                       variant={viewMode === "table" ? "secondary" : "ghost"}
                       size="icon"
                       className="h-8 w-8 rounded-l-none"
-                      onClick={() => setViewMode("table")}
+                      onClick={() => {
+                        setViewMode("table");
+                        localStorage.setItem("pipeline-view-mode", "table");
+                      }}
                       data-testid="button-view-table"
                     >
                       <List className="h-4 w-4" />
@@ -1329,7 +1353,10 @@ export default function Pipeline() {
                       variant={viewMode === "cards" ? "secondary" : "ghost"}
                       size="icon"
                       className="h-8 w-8 rounded-r-none"
-                      onClick={() => setViewMode("cards")}
+                      onClick={() => {
+                        setViewMode("cards");
+                        localStorage.setItem("pipeline-view-mode", "cards");
+                      }}
                       data-testid="button-campaign-view-cards"
                     >
                       <LayoutGrid className="h-4 w-4" />
@@ -1338,7 +1365,10 @@ export default function Pipeline() {
                       variant={viewMode === "table" ? "secondary" : "ghost"}
                       size="icon"
                       className="h-8 w-8 rounded-l-none"
-                      onClick={() => setViewMode("table")}
+                      onClick={() => {
+                        setViewMode("table");
+                        localStorage.setItem("pipeline-view-mode", "table");
+                      }}
                       data-testid="button-campaign-view-table"
                     >
                       <List className="h-4 w-4" />
