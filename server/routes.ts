@@ -947,6 +947,45 @@ export async function registerRoutes(
     }
   });
 
+  // Get campaign details with organization and contact info
+  app.get("/api/campaigns/:id/details", async (req: Request, res: Response) => {
+    try {
+      const campaign = await storage.getCampaign(req.params.id);
+      if (!campaign) {
+        return res.status(404).json({ error: "Campaign not found" });
+      }
+
+      const org = campaign.organizationId 
+        ? await storage.getOrganization(campaign.organizationId) 
+        : null;
+      const contact = campaign.contactId 
+        ? await storage.getContact(campaign.contactId) 
+        : null;
+
+      res.json({
+        id: campaign.id,
+        name: campaign.name,
+        organizationId: campaign.organizationId,
+        organizationName: org?.name || "Unknown",
+        organizationCity: org?.city || null,
+        organizationState: org?.state || null,
+        contactId: campaign.contactId,
+        contactName: contact ? `${contact.firstName} ${contact.lastName}` : "Unknown",
+        contactFirstName: contact?.firstName || null,
+        contactLastName: contact?.lastName || null,
+        contactEmail: contact?.email || null,
+        contactPhone: contact?.phone || null,
+        status: campaign.status || "pending",
+        goalAmount: campaign.goalAmount,
+        startDate: campaign.startDate,
+        endDate: campaign.endDate,
+      });
+    } catch (error) {
+      console.error("Error fetching campaign details:", error);
+      res.status(500).json({ error: "Failed to fetch campaign details" });
+    }
+  });
+
   // Create a new campaign
   app.post("/api/campaigns", async (req: Request, res: Response) => {
     try {
@@ -1045,6 +1084,26 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching order:", error);
       res.status(500).json({ error: "Failed to fetch order" });
+    }
+  });
+
+  // Get order with line items for editing
+  app.get("/api/orders/:id/details", async (req: Request, res: Response) => {
+    try {
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      const lineItems = await storage.getOrderLineItems(req.params.id);
+      
+      res.json({
+        ...order,
+        lineItems,
+      });
+    } catch (error) {
+      console.error("Error fetching order details:", error);
+      res.status(500).json({ error: "Failed to fetch order details" });
     }
   });
 

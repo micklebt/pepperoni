@@ -109,7 +109,7 @@ export default function Forms() {
               </TabsContent>
 
               <TabsContent value="order" className="mt-0">
-                <OrderCollectionForm />
+                <OrderCollectionForm campaignId={campaignIdParam} />
               </TabsContent>
 
               <TabsContent value="delivery" className="mt-0">

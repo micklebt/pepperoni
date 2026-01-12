@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useDevMode } from "@/contexts/DevModeContext";
 import { 
   ShoppingCart, 
@@ -25,10 +25,13 @@ import {
   Sparkles,
   MapPin,
   Truck,
-  Car
+  Car,
+  FileEdit,
+  RefreshCw
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import type { Order, OrderLineItem } from "@shared/schema";
 
 const lineItemSchema = z.object({
   productId: z.string(),
@@ -70,6 +73,21 @@ const createFormSchema = (isDevMode: boolean) => {
 
 type FormData = z.infer<ReturnType<typeof createFormSchema>>;
 
+interface CampaignDetails {
+  id: string;
+  name: string;
+  organizationName: string;
+  organizationCity: string | null;
+  organizationState: string | null;
+  contactName: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+}
+
+interface OrderWithLineItems extends Order {
+  lineItems: OrderLineItem[];
+}
+
 const sampleProducts = [
   { id: "prod-1", name: "Classic Pepperoni Roll", price: 3.50, description: "Our signature recipe" },
   { id: "prod-2", name: "Cheese Lovers Roll", price: 3.50, description: "Extra mozzarella" },
@@ -78,10 +96,48 @@ const sampleProducts = [
   { id: "prod-5", name: "Party Pack (12 rolls)", price: 36.00, description: "Perfect for gatherings" },
 ];
 
-export function OrderCollectionForm() {
+interface OrderCollectionFormProps {
+  campaignId?: string | null;
+}
+
+export function OrderCollectionForm({ campaignId }: OrderCollectionFormProps) {
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const { toast } = useToast();
   const { devModeState, getSampleData } = useDevMode();
+
+  // Fetch campaign details when campaignId is provided
+  const { data: campaignDetails, isLoading: campaignLoading } = useQuery<CampaignDetails>({
+    queryKey: ['/api/campaigns', campaignId, 'details'],
+    queryFn: async () => {
+      const response = await fetch(`/api/campaigns/${campaignId}/details`);
+      if (!response.ok) throw new Error('Failed to fetch campaign');
+      return response.json();
+    },
+    enabled: !!campaignId,
+  });
+
+  // Fetch existing orders for the campaign
+  const { data: existingOrders = [], isLoading: ordersLoading } = useQuery<Order[]>({
+    queryKey: ['/api/orders/campaign', campaignId],
+    enabled: !!campaignId,
+  });
+
+  // Fetch order details when editing
+  const { data: orderDetails, isLoading: orderDetailsLoading } = useQuery<OrderWithLineItems>({
+    queryKey: ['/api/orders', editingOrderId, 'details'],
+    queryFn: async () => {
+      const response = await fetch(`/api/orders/${editingOrderId}/details`);
+      if (!response.ok) throw new Error('Failed to fetch order');
+      return response.json();
+    },
+    enabled: !!editingOrderId,
+  });
+
+  // Filter to show only draft/submitted orders that can be edited
+  const editableOrders = existingOrders.filter(order => 
+    order.status === 'draft' || order.status === 'submitted'
+  );
 
   const formSchema = createFormSchema(devModeState.enabled);
 
@@ -136,6 +192,85 @@ export function OrderCollectionForm() {
     }
   }, [devModeState.enabled, devModeState.selectedPreset, getSampleData, form]);
 
+  // Populate form with campaign details when loaded
+  useEffect(() => {
+    if (campaignDetails && !editingOrderId) {
+      form.setValue("campaignId", campaignDetails.id);
+      form.setValue("organizationName", campaignDetails.organizationName || "");
+      form.setValue("contactName", campaignDetails.contactName || "");
+      form.setValue("contactEmail", campaignDetails.contactEmail || "");
+      form.setValue("contactPhone", campaignDetails.contactPhone || "");
+      // Set state based on organization location
+      if (campaignDetails.organizationState) {
+        const stateUpper = campaignDetails.organizationState.toUpperCase();
+        if (["WV", "OH", "PA"].includes(stateUpper)) {
+          form.setValue("deliveryState", stateUpper);
+        }
+      }
+    }
+  }, [campaignDetails, editingOrderId, form]);
+
+  // Populate form when loading an existing order for editing
+  useEffect(() => {
+    if (orderDetails) {
+      const lineItemMap = new Map(
+        orderDetails.lineItems.map(item => [item.productId, item])
+      );
+      
+      form.reset({
+        campaignId: orderDetails.campaignId || campaignId || "",
+        organizationName: form.getValues("organizationName") || "",
+        contactName: form.getValues("contactName") || "",
+        contactEmail: form.getValues("contactEmail") || "",
+        contactPhone: form.getValues("contactPhone") || "",
+        deliveryState: orderDetails.deliveryState || "WV",
+        taxOptIn: orderDetails.taxOptIn || false,
+        tripFee: parseFloat(orderDetails.tripFee || "0"),
+        mileageFee: parseFloat(orderDetails.mileageFee || "0"),
+        items: sampleProducts.map((p) => {
+          const existingItem = lineItemMap.get(p.id);
+          return {
+            productId: p.id,
+            productName: p.name,
+            quantity: existingItem?.quantity || 0,
+            unitPrice: p.price,
+            participantName: existingItem?.participantName || "",
+          };
+        }),
+        notes: orderDetails.notes || "",
+      });
+      
+      toast({
+        title: "Order loaded",
+        description: `Editing order ${orderDetails.orderNumber || orderDetails.id.slice(0, 8)}`,
+      });
+    }
+  }, [orderDetails, campaignId, form, toast]);
+
+  // Helper to clear editing mode and start fresh
+  const handleNewOrder = () => {
+    setEditingOrderId(null);
+    form.reset({
+      campaignId: campaignId || "",
+      organizationName: campaignDetails?.organizationName || "",
+      contactName: campaignDetails?.contactName || "",
+      contactEmail: campaignDetails?.contactEmail || "",
+      contactPhone: campaignDetails?.contactPhone || "",
+      deliveryState: campaignDetails?.organizationState?.toUpperCase() || "WV",
+      taxOptIn: false,
+      tripFee: 0,
+      mileageFee: 0,
+      items: sampleProducts.map((p) => ({
+        productId: p.id,
+        productName: p.name,
+        quantity: 0,
+        unitPrice: p.price,
+        participantName: "",
+      })),
+      notes: "",
+    });
+  };
+
   // Helper to safely parse number with NaN guard
   const safeParseFloat = (value: string): number => {
     const parsed = parseFloat(value);
@@ -177,15 +312,25 @@ export function OrderCollectionForm() {
   const totalRaised = watchedItems.reduce((sum, item) => sum + getAmountRaised(item.unitPrice, item.quantity), 0);
 
   const submitMutation = useMutation({
-    mutationFn: async (data: FormData) => {
-      const response = await apiRequest("POST", "/api/orders", data);
-      return response;
+    mutationFn: async (data: FormData & { orderId?: string }) => {
+      if (data.orderId) {
+        const response = await apiRequest("PUT", `/api/orders/${data.orderId}`, data);
+        return response;
+      } else {
+        const response = await apiRequest("POST", "/api/orders", data);
+        return response;
+      }
     },
     onSuccess: () => {
       setIsSubmitted(true);
+      // Invalidate order queries to refresh data
+      if (campaignId) {
+        queryClient.invalidateQueries({ queryKey: ['/api/orders/campaign', campaignId] });
+      }
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
       toast({
-        title: "Order Submitted!",
-        description: "Your order has been received.",
+        title: editingOrderId ? "Order Updated!" : "Order Submitted!",
+        description: editingOrderId ? "Your order has been updated." : "Your order has been received.",
       });
     },
     onError: () => {
@@ -207,6 +352,7 @@ export function OrderCollectionForm() {
     const filteredData = {
       ...data,
       items: data.items.filter((item) => item.quantity > 0),
+      orderId: editingOrderId || undefined,
     };
     
     if (filteredData.items.length === 0) {
@@ -248,6 +394,89 @@ export function OrderCollectionForm() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
+      {/* Existing Orders Panel - shown when campaign has orders */}
+      {campaignId && editableOrders.length > 0 && (
+        <Card className="border-primary/20 bg-primary/5" data-testid="existing-orders-panel">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileEdit className="w-5 h-5 text-primary" />
+                <CardTitle className="text-base">Existing Orders for this Campaign</CardTitle>
+              </div>
+              {editingOrderId && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleNewOrder}
+                  data-testid="button-new-order"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  Start New Order
+                </Button>
+              )}
+            </div>
+            <CardDescription>
+              {editingOrderId 
+                ? "You are editing an existing order. Changes will be saved to this order."
+                : "Select an order to continue editing, or start a new one below."
+              }
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <div className="flex flex-wrap gap-2">
+              {editableOrders.map((order) => (
+                <Button
+                  key={order.id}
+                  type="button"
+                  variant={editingOrderId === order.id ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setEditingOrderId(order.id)}
+                  disabled={orderDetailsLoading && editingOrderId === order.id}
+                  data-testid={`button-load-order-${order.id}`}
+                >
+                  {orderDetailsLoading && editingOrderId === order.id ? (
+                    <RefreshCw className="w-4 h-4 mr-1 animate-spin" />
+                  ) : (
+                    <FileEdit className="w-4 h-4 mr-1" />
+                  )}
+                  {order.orderNumber || `Order ${order.id.slice(0, 8)}`}
+                  <Badge variant="secondary" className="ml-2 text-xs">
+                    {order.status}
+                  </Badge>
+                  <span className="ml-1 text-xs opacity-70">
+                    ${parseFloat(order.total || "0").toFixed(2)}
+                  </span>
+                </Button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Campaign context banner */}
+      {campaignDetails && (
+        <Card className="border-muted bg-muted/30" data-testid="campaign-context">
+          <CardContent className="py-3">
+            <div className="flex items-center gap-3 text-sm">
+              <Badge variant="outline">Campaign</Badge>
+              <span className="font-medium">{campaignDetails.name}</span>
+              <span className="text-muted-foreground">-</span>
+              <span className="text-muted-foreground">{campaignDetails.organizationName}</span>
+              {campaignDetails.organizationCity && campaignDetails.organizationState && (
+                <>
+                  <span className="text-muted-foreground">-</span>
+                  <span className="text-muted-foreground flex items-center gap-1">
+                    <MapPin className="w-3 h-3" />
+                    {campaignDetails.organizationCity}, {campaignDetails.organizationState}
+                  </span>
+                </>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card data-testid="order-collection-form">
         <CardHeader>
           <div className="flex items-center gap-3">
@@ -255,9 +484,14 @@ export function OrderCollectionForm() {
               <ShoppingCart className="w-6 h-6 text-primary-foreground" />
             </div>
             <div>
-              <CardTitle className="text-xl">Order Collection Form</CardTitle>
+              <CardTitle className="text-xl">
+                {editingOrderId ? "Edit Order" : "Order Collection Form"}
+              </CardTitle>
               <CardDescription>
-                Aggregate orders from your fundraiser participants
+                {editingOrderId 
+                  ? "Update the quantities and details for this order"
+                  : "Aggregate orders from your fundraiser participants"
+                }
               </CardDescription>
             </div>
           </div>
@@ -649,11 +883,11 @@ export function OrderCollectionForm() {
                 data-testid="button-submit-order"
               >
                 {submitMutation.isPending ? (
-                  "Submitting Order..."
+                  editingOrderId ? "Updating Order..." : "Submitting Order..."
                 ) : (
                   <>
                     <ShoppingCart className="w-4 h-4 mr-2" />
-                    Submit Order (${total.toFixed(2)})
+                    {editingOrderId ? `Update Order ($${total.toFixed(2)})` : `Submit Order ($${total.toFixed(2)})`}
                   </>
                 )}
               </Button>
