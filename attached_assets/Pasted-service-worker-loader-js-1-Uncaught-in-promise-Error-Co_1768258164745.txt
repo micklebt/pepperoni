@@ -1,0 +1,28 @@
+service-worker-loader.js:1 Uncaught (in promise) Error: Could not establish connection. Receiving end does not exist.
+service-worker-loader.js:1 Uncaught (in promise) Error: Could not establish connection. Receiving end does not exist.
+service-worker-loader.js:1 Uncaught (in promise) Error: Could not establish connection. Receiving end does not exist.
+service-worker-loader.js:1 Uncaught (in promise) Error: Could not establish connection. Receiving end does not exist.
+service-worker-loader.js:1 Uncaught (in promise) Error: Could not establish connection. Receiving end does not exist.
+service-worker-loader.js:1 Uncaught (in promise) Error: Could not establish connection. Receiving end does not exist.
+api/auth/me:1  Failed to load resource: the server responded with a status of 401 ()
+o529677.ingest.sentry.io/api/4504273998643200/envelope/?sentry_key=b660afc141094a1a8dcdc8ab589f69f2&sentry_version=7&sentry_client=sentry.javascript.react%2F7.51.2:1  Failed to load resource: net::ERR_BLOCKED_BY_CLIENT
+service-worker-loader.js:1 Uncaught (in promise) Error: Could not establish connection. Receiving end does not exist.
+service-worker-loader.js:1 Uncaught (in promise) Error: Could not establish connection. Receiving end does not exist.
+service-worker-loader.js:1 Uncaught (in promise) Error: Could not establish connection. Receiving end does not exist.
+service-worker-loader.js:1 Uncaught (in promise) Error: Could not establish connection. Receiving end does not exist.
+service-worker-loader.js:1 Uncaught (in promise) Error: Could not establish connection. Receiving end does not exist.
+service-worker-loader.js:1 Uncaught (in promise) Error: Could not establish connection. Receiving end does not exist.
+installHook.js:1 `DialogContent` requires a `DialogTitle` for the component to be accessible for screen reader users.
+
+If you want to hide the `DialogTitle`, you can wrap it with our VisuallyHidden component.
+
+For more information, see https://radix-ui.com/primitives/docs/components/dialog
+overrideMethod @ installHook.js:1
+installHook.js:1 Warning: Missing `Description` or `aria-describedby={undefined}` for {DialogContent}.
+overrideMethod @ installHook.js:1
+api/orders/0ec948a2-0bc7-40ab-824b-950cb63ef0ed:1  Failed to load resource: the server responded with a status of 500 ()
+installHook.js:1 Order mutation error: Error: 500: {"error":"Failed to update order"}
+    at kw (index-C53FNEiY.js:8:96682)
+    at async Rt (index-C53FNEiY.js:8:96883)
+    at async Object.mutationFn (index-C53FNEiY.js:63:31695)
+overrideMethod @ installHook.js:1

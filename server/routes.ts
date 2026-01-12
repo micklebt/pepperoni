@@ -1232,9 +1232,15 @@ export async function registerRoutes(
         
         res.json(updated);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error updating order:", error);
-      res.status(500).json({ error: "Failed to update order" });
+      console.error("Error stack:", error?.stack);
+      console.error("Request body:", JSON.stringify(req.body, null, 2));
+      res.status(500).json({ 
+        error: "Failed to update order", 
+        message: error?.message || "Unknown error",
+        details: process.env.NODE_ENV === 'development' ? error?.stack : undefined
+      });
     }
   });
 

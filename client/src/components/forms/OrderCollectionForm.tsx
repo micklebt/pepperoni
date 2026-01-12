@@ -371,7 +371,17 @@ export function OrderCollectionForm({ campaignId, initialOrderId }: OrderCollect
     },
     onError: (error: any) => {
       console.error("Order mutation error:", error);
-      const errorMessage = error?.message || error?.error || "Please try again or contact us directly.";
+      console.error("Full error object:", JSON.stringify(error, null, 2));
+      let errorMessage = "Please try again or contact us directly.";
+      if (error?.message) {
+        // Parse the error message if it contains JSON
+        try {
+          const parsed = JSON.parse(error.message.replace(/^\d+:\s*/, ''));
+          errorMessage = parsed.message || parsed.error || error.message;
+        } catch {
+          errorMessage = error.message;
+        }
+      }
       toast({
         title: "Something went wrong",
         description: errorMessage,
