@@ -369,10 +369,12 @@ export function OrderCollectionForm({ campaignId, initialOrderId }: OrderCollect
         });
       }
     },
-    onError: () => {
+    onError: (error: any) => {
+      console.error("Order mutation error:", error);
+      const errorMessage = error?.message || error?.error || "Please try again or contact us directly.";
       toast({
         title: "Something went wrong",
-        description: "Please try again or contact us directly.",
+        description: errorMessage,
         variant: "destructive",
       });
     },
