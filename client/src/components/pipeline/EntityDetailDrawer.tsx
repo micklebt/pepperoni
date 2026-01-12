@@ -8,10 +8,18 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { 
   Building2, User, Target, Package, Truck, MessageSquare, 
   Mail, Phone, Calendar, DollarSign, Edit, Trash2, Plus,
-  CheckCircle2, Clock, AlertCircle, X, MapPin, ExternalLink, History
+  CheckCircle2, Clock, AlertCircle, X, MapPin, ExternalLink, History,
+  MoreVertical, Ban, Archive, RotateCcw
 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -116,6 +124,63 @@ export function EntityDetailDrawer({
   // Separate primary and alternate contacts
   const primaryContacts = organizationContacts.filter((c: any) => c.isPrimary && c.isActive);
   const alternateContacts = organizationContacts.filter((c: any) => !c.isPrimary && c.isActive);
+
+  // Order action mutations
+  const cancelOrderMutation = useMutation({
+    mutationFn: async (orderId: string) => {
+      const response = await apiRequest("PUT", `/api/orders/${orderId}/cancel`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/orders/campaign", entityId] });
+      toast({ title: "Order cancelled successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Failed to cancel order", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const archiveOrderMutation = useMutation({
+    mutationFn: async (orderId: string) => {
+      const response = await apiRequest("PUT", `/api/orders/${orderId}/archive`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/orders/campaign", entityId] });
+      toast({ title: "Order archived successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Failed to archive order", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const restoreOrderMutation = useMutation({
+    mutationFn: async (orderId: string) => {
+      const response = await apiRequest("PUT", `/api/orders/${orderId}/restore`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/orders/campaign", entityId] });
+      toast({ title: "Order restored successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Failed to restore order", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteOrderMutation = useMutation({
+    mutationFn: async (orderId: string) => {
+      const response = await apiRequest("DELETE", `/api/orders/${orderId}`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/orders/campaign", entityId] });
+      toast({ title: "Order deleted successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Failed to delete order", description: error.message, variant: "destructive" });
+    },
+  });
 
   const isLoading = contactLoading || campaignLoading || orgLoading;
 
@@ -598,29 +663,118 @@ export function EntityDetailDrawer({
                 campaignOrders.map((order: any) => (
                   <Card 
                     key={order.id} 
-                    className="hover-elevate cursor-pointer"
-                    onClick={() => {
-                      onClose();
-                      setLocation(`/forms?tab=order&campaignId=${entityId}&orderId=${order.id}`);
-                    }}
+                    className={`hover-elevate ${order.status === 'archived' || order.status === 'cancelled' ? 'opacity-60' : ''}`}
                     data-testid={`order-card-${order.id}`}
                   >
                     <CardContent className="p-3">
                       <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="font-medium text-sm">{order.orderNumber}</div>
+                        <div 
+                          className="flex-1 cursor-pointer"
+                          onClick={() => {
+                            if (order.status !== 'archived' && order.status !== 'cancelled') {
+                              onClose();
+                              setLocation(`/forms?tab=order&campaignId=${entityId}&orderId=${order.id}`);
+                            }
+                          }}
+                        >
+                          <div className={`font-medium text-sm ${order.status === 'archived' || order.status === 'cancelled' ? 'line-through' : ''}`}>
+                            {order.orderNumber}
+                          </div>
                           <div className="text-xs text-muted-foreground">
                             {formatCurrency(order.total)}
                           </div>
                         </div>
-                        <Badge variant="outline" className="text-xs">
-                          {order.status}
-                        </Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge 
+                            variant="outline" 
+                            className={`text-xs ${
+                              order.status === 'cancelled' ? 'border-red-500 text-red-500' : 
+                              order.status === 'archived' ? 'border-gray-400 text-gray-400' : ''
+                            }`}
+                          >
+                            {order.status}
+                          </Badge>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-6 w-6" data-testid={`order-menu-${order.id}`}>
+                                <MoreVertical className="w-4 h-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {order.status !== 'archived' && order.status !== 'cancelled' && (
+                                <>
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      onClose();
+                                      setLocation(`/forms?tab=order&campaignId=${entityId}&orderId=${order.id}`);
+                                    }}
+                                    data-testid={`order-edit-${order.id}`}
+                                  >
+                                    <Edit className="w-4 h-4 mr-2" />
+                                    Edit Order
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onClick={() => cancelOrderMutation.mutate(order.id)}
+                                    className="text-orange-600"
+                                    data-testid={`order-cancel-${order.id}`}
+                                  >
+                                    <Ban className="w-4 h-4 mr-2" />
+                                    Cancel Order
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => archiveOrderMutation.mutate(order.id)}
+                                    className="text-gray-600"
+                                    data-testid={`order-archive-${order.id}`}
+                                  >
+                                    <Archive className="w-4 h-4 mr-2" />
+                                    Archive Order
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                              {order.status === 'archived' && (
+                                <DropdownMenuItem
+                                  onClick={() => restoreOrderMutation.mutate(order.id)}
+                                  className="text-green-600"
+                                  data-testid={`order-restore-${order.id}`}
+                                >
+                                  <RotateCcw className="w-4 h-4 mr-2" />
+                                  Restore Order
+                                </DropdownMenuItem>
+                              )}
+                              {(order.status === 'draft' || order.status === 'cancelled') && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      if (confirm('Are you sure you want to permanently delete this order?')) {
+                                        deleteOrderMutation.mutate(order.id);
+                                      }
+                                    }}
+                                    className="text-red-600"
+                                    data-testid={`order-delete-${order.id}`}
+                                  >
+                                    <Trash2 className="w-4 h-4 mr-2" />
+                                    Delete Permanently
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
                       </div>
-                      <div className="text-xs text-primary mt-2 flex items-center gap-1">
-                        <ExternalLink className="w-3 h-3" />
-                        Click to edit order
-                      </div>
+                      {order.status !== 'archived' && order.status !== 'cancelled' && (
+                        <div 
+                          className="text-xs text-primary mt-2 flex items-center gap-1 cursor-pointer"
+                          onClick={() => {
+                            onClose();
+                            setLocation(`/forms?tab=order&campaignId=${entityId}&orderId=${order.id}`);
+                          }}
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          Click to edit order
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 ))
