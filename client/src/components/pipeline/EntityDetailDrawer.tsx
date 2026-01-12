@@ -21,6 +21,7 @@ interface EntityDetailDrawerProps {
   open: boolean;
   onClose: () => void;
   onEdit?: (entityType: string, entityId: string) => void;
+  onAddContact?: (organizationId: string) => void;
 }
 
 const leadStatusColors: Record<string, string> = {
@@ -47,7 +48,8 @@ export function EntityDetailDrawer({
   entityId, 
   open, 
   onClose,
-  onEdit 
+  onEdit,
+  onAddContact
 }: EntityDetailDrawerProps) {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("overview");
@@ -472,18 +474,37 @@ export function EntityDetailDrawer({
               )}
 
               {/* Organization Contacts for Campaign View */}
-              {(primaryContacts.length > 0 || alternateContacts.length > 0) && (
+              {organizationId && (
                 <Card data-testid="campaign-contacts-card">
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm flex items-center gap-2">
-                      <User className="w-4 h-4" />
-                      Organization Contacts
-                      <Badge variant="outline" className="text-xs">
-                        {primaryContacts.length + alternateContacts.length}
-                      </Badge>
-                    </CardTitle>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <User className="w-4 h-4" />
+                        Organization Contacts
+                        <Badge variant="outline" className="text-xs">
+                          {primaryContacts.length + alternateContacts.length}
+                        </Badge>
+                      </CardTitle>
+                      {onAddContact && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs gap-1"
+                          onClick={() => onAddContact(organizationId)}
+                          data-testid="button-add-contact"
+                        >
+                          <Plus className="w-3 h-3" />
+                          Add Contact
+                        </Button>
+                      )}
+                    </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
+                    {primaryContacts.length === 0 && alternateContacts.length === 0 && (
+                      <div className="text-center py-4 text-muted-foreground text-sm">
+                        No contacts yet. Click "Add Contact" to add one.
+                      </div>
+                    )}
                     {primaryContacts.map((poc: any) => (
                       <div 
                         key={poc.id} 

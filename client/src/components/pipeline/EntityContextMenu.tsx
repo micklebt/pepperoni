@@ -30,6 +30,8 @@ interface EntityContextMenuProps {
   onSendMessage?: () => void;
   onArchive?: () => void;
   onRestore?: () => void;
+  onAddOrder?: () => void;
+  onScheduleDelivery?: () => void;
 }
 
 const leadStatuses = [
@@ -81,6 +83,8 @@ export function EntityContextMenu({
   onSendMessage,
   onArchive,
   onRestore,
+  onAddOrder,
+  onScheduleDelivery,
 }: EntityContextMenuProps) {
   const { toast } = useToast();
 
@@ -227,11 +231,19 @@ export function EntityContextMenu({
         {entityType === "campaign" && (
           <>
             <ContextMenuSeparator />
-            <ContextMenuItem className="gap-2" data-testid="context-add-order">
+            <ContextMenuItem 
+              className="gap-2" 
+              data-testid="context-add-order"
+              onClick={onAddOrder}
+            >
               <Plus className="w-4 h-4" />
               Add Order
             </ContextMenuItem>
-            <ContextMenuItem className="gap-2" data-testid="context-schedule-delivery">
+            <ContextMenuItem 
+              className="gap-2" 
+              data-testid="context-schedule-delivery"
+              onClick={onScheduleDelivery}
+            >
               <Truck className="w-4 h-4" />
               Schedule Delivery
             </ContextMenuItem>

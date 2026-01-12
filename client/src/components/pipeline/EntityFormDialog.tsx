@@ -74,6 +74,7 @@ interface EntityFormDialogProps {
   open: boolean;
   onClose: () => void;
   onSuccess?: () => void;
+  presetOrganizationId?: string | null;
 }
 
 export function EntityFormDialog({
@@ -82,6 +83,7 @@ export function EntityFormDialog({
   open,
   onClose,
   onSuccess,
+  presetOrganizationId,
 }: EntityFormDialogProps) {
   const { toast } = useToast();
   const isEditing = !!entityId;
@@ -124,7 +126,7 @@ export function EntityFormDialog({
           email: "",
           phone: "",
           role: "",
-          organizationId: "",
+          organizationId: presetOrganizationId || "",
           leadStatus: "new",
           leadSource: "",
           notes: "",
@@ -175,7 +177,7 @@ export function EntityFormDialog({
     } else if (!isEditing && open) {
       form.reset(getDefaultValues());
     }
-  }, [existingData, isEditing, open]);
+  }, [existingData, isEditing, open, presetOrganizationId]);
 
   const mutation = useMutation({
     mutationFn: async (data: any) => {

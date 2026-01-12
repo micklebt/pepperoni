@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { useLocation, useSearch } from "wouter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LeadInquiryForm } from "@/components/forms/LeadInquiryForm";
 import { OrderCollectionForm } from "@/components/forms/OrderCollectionForm";
@@ -29,12 +30,33 @@ const allFormTabs = [
 
 export default function Forms() {
   const { role } = useAuth();
+  const searchString = useSearch();
+  const [, setLocation] = useLocation();
   
   const formTabs = useMemo(() => {
     return allFormTabs.filter((tab) => hasFormTabAccess(role, tab.id));
   }, [role]);
 
   const [activeTab, setActiveTab] = useState(() => formTabs[0]?.id || "inquiry");
+  const [campaignIdParam, setCampaignIdParam] = useState<string | null>(null);
+  
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    const tabParam = params.get("tab");
+    const campaignId = params.get("campaignId");
+    
+    if (tabParam && formTabs.find(tab => tab.id === tabParam)) {
+      setActiveTab(tabParam);
+    }
+    
+    if (campaignId) {
+      setCampaignIdParam(campaignId);
+    }
+    
+    if (tabParam || campaignId) {
+      setLocation("/forms", { replace: true });
+    }
+  }, [searchString, formTabs, setLocation]);
   
   useEffect(() => {
     if (formTabs.length > 0 && !formTabs.find(tab => tab.id === activeTab)) {

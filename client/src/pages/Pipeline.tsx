@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -307,11 +307,13 @@ interface CampaignCardProps {
   onDelete: () => void;
   onStatusAdvance: (newStatus: string) => void;
   onSendMessage: () => void;
+  onAddOrder?: () => void;
+  onScheduleDelivery?: () => void;
 }
 
 const campaignStatusOrder = ["pending", "active", "collecting", "submitted", "production", "scheduled", "delivered", "completed"];
 
-function CampaignCard({ campaign, onViewDetails, onEdit, onDelete, onStatusAdvance, onSendMessage }: CampaignCardProps) {
+function CampaignCard({ campaign, onViewDetails, onEdit, onDelete, onStatusAdvance, onSendMessage, onAddOrder, onScheduleDelivery }: CampaignCardProps) {
   const goalAmount = parseFloat(campaign.goalAmount || "0");
   const orderTotal = parseFloat(campaign.orderTotal || "0");
   const progress = goalAmount > 0 ? Math.min((orderTotal / goalAmount) * 100, 100) : 0;
@@ -337,6 +339,8 @@ function CampaignCard({ campaign, onViewDetails, onEdit, onDelete, onStatusAdvan
       onEdit={onEdit}
       onDelete={onDelete}
       onSendMessage={onSendMessage}
+      onAddOrder={onAddOrder}
+      onScheduleDelivery={onScheduleDelivery}
     >
       <Card 
         className="hover-elevate cursor-pointer" 
@@ -434,6 +438,15 @@ function CampaignCard({ campaign, onViewDetails, onEdit, onDelete, onStatusAdvan
 
 export default function Pipeline() {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  
+  const handleAddOrder = (campaignId: string) => {
+    setLocation(`/forms?tab=order&campaignId=${campaignId}`);
+  };
+  
+  const handleScheduleDelivery = (campaignId: string) => {
+    setLocation(`/forms?tab=delivery&campaignId=${campaignId}`);
+  };
   
   const [drawerState, setDrawerState] = useState<{
     open: boolean;
@@ -445,7 +458,8 @@ export default function Pipeline() {
     open: boolean;
     entityType: "contact" | "campaign" | "organization";
     entityId: string | null;
-  }>({ open: false, entityType: "contact", entityId: null });
+    presetOrganizationId: string | null;
+  }>({ open: false, entityType: "contact", entityId: null, presetOrganizationId: null });
 
   const [deleteState, setDeleteState] = useState<{
     open: boolean;
@@ -760,11 +774,11 @@ export default function Pipeline() {
   };
 
   const openLeadEdit = (leadId: string) => {
-    setFormState({ open: true, entityType: "contact", entityId: leadId });
+    setFormState({ open: true, entityType: "contact", entityId: leadId, presetOrganizationId: null });
   };
 
   const openCampaignEdit = (campaignId: string) => {
-    setFormState({ open: true, entityType: "campaign", entityId: campaignId });
+    setFormState({ open: true, entityType: "campaign", entityId: campaignId, presetOrganizationId: null });
   };
 
   const openLeadDelete = (lead: LeadPipelineItem) => {
@@ -1109,88 +1123,100 @@ export default function Pipeline() {
                             : null;
                           const isInactive = lead.isActive === false;
                           return (
-                            <TableRow 
-                              key={lead.id} 
-                              className={`cursor-pointer hover:bg-muted/50 ${isInactive ? 'opacity-60 bg-muted/20' : ''}`}
-                              onClick={() => openLeadDetails(lead.id)}
-                              data-testid={`lead-row-${lead.id}`}
+                            <EntityContextMenu
+                              key={lead.id}
+                              entityType="lead"
+                              entityId={lead.id}
+                              entityData={{ leadStatus: lead.leadStatus, isActive: lead.isActive }}
+                              onViewDetails={() => openLeadDetails(lead.id)}
+                              onEdit={() => openLeadEdit(lead.id)}
+                              onDelete={() => openLeadDelete(lead)}
+                              onSendMessage={() => setComposerState({ open: true, contactId: lead.id, organizationId: null, campaignId: null })}
+                              onArchive={() => archiveContactMutation.mutate(lead.id)}
+                              onRestore={() => restoreContactMutation.mutate(lead.id)}
                             >
-                              <TableCell>
-                                <div className="flex items-center gap-2">
-                                  <div>
-                                    <p className={`font-medium ${isInactive ? 'text-muted-foreground' : ''}`}>{lead.organizationName}</p>
-                                    <p className="text-xs text-muted-foreground">{lead.organizationType}</p>
+                              <TableRow 
+                                className={`cursor-pointer hover:bg-muted/50 ${isInactive ? 'opacity-60 bg-muted/20' : ''}`}
+                                onClick={() => openLeadDetails(lead.id)}
+                                data-testid={`lead-row-${lead.id}`}
+                              >
+                                <TableCell>
+                                  <div className="flex items-center gap-2">
+                                    <div>
+                                      <p className={`font-medium ${isInactive ? 'text-muted-foreground' : ''}`}>{lead.organizationName}</p>
+                                      <p className="text-xs text-muted-foreground">{lead.organizationType}</p>
+                                    </div>
+                                    {isInactive && (
+                                      <Badge variant="outline" className="text-xs bg-muted text-muted-foreground">
+                                        Inactive
+                                      </Badge>
+                                    )}
                                   </div>
-                                  {isInactive && (
-                                    <Badge variant="outline" className="text-xs bg-muted text-muted-foreground">
-                                      Inactive
-                                    </Badge>
-                                  )}
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                {lead.organizationCity && lead.organizationState 
-                                  ? `${lead.organizationCity}, ${lead.organizationState}` 
-                                  : "-"}
-                              </TableCell>
-                              <TableCell onClick={(e) => e.stopPropagation()}>
-                                <div>
-                                  <p className={`font-medium ${isInactive ? 'text-muted-foreground' : ''}`}>{lead.firstName} {lead.lastName}</p>
-                                  <a 
-                                    href={`mailto:${lead.email}`}
-                                    className="text-xs text-primary hover:underline"
-                                  >
-                                    {lead.email}
-                                  </a>
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <Badge className={`text-white ${leadStatusColors[lead.leadStatus]}`}>
-                                  {leadStatusLabels[lead.leadStatus]}
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="text-muted-foreground">{lead.leadSource || "-"}</TableCell>
-                              <TableCell className="w-10 text-center" onClick={(e) => e.stopPropagation()}>
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  className="h-7 w-7"
-                                  onClick={() => setComposerState({ 
-                                    open: true, 
-                                    contactId: lead.id, 
-                                    organizationId: null, 
-                                    campaignId: null 
-                                  })}
-                                  title="Send message"
-                                  data-testid={`button-table-message-lead-${lead.id}`}
-                                >
-                                  <MessageSquare className="h-3.5 w-3.5" />
-                                </Button>
-                              </TableCell>
-                              <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                                <div className="flex justify-end gap-1">
-                                  {nextStatus && !isInactive && (
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-7 text-xs"
-                                      onClick={() => requestLeadStatusChange(lead, nextStatus)}
-                                      data-testid={`button-table-advance-lead-${lead.id}`}
+                                </TableCell>
+                                <TableCell>
+                                  {lead.organizationCity && lead.organizationState 
+                                    ? `${lead.organizationCity}, ${lead.organizationState}` 
+                                    : "-"}
+                                </TableCell>
+                                <TableCell onClick={(e) => e.stopPropagation()}>
+                                  <div>
+                                    <p className={`font-medium ${isInactive ? 'text-muted-foreground' : ''}`}>{lead.firstName} {lead.lastName}</p>
+                                    <a 
+                                      href={`mailto:${lead.email}`}
+                                      className="text-xs text-primary hover:underline"
                                     >
-                                      Advance
-                                    </Button>
-                                  )}
+                                      {lead.email}
+                                    </a>
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge className={`text-white ${leadStatusColors[lead.leadStatus]}`}>
+                                    {leadStatusLabels[lead.leadStatus]}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="text-muted-foreground">{lead.leadSource || "-"}</TableCell>
+                                <TableCell className="w-10 text-center" onClick={(e) => e.stopPropagation()}>
                                   <Button
                                     size="icon"
                                     variant="ghost"
                                     className="h-7 w-7"
-                                    onClick={() => openLeadEdit(lead.id)}
+                                    onClick={() => setComposerState({ 
+                                      open: true, 
+                                      contactId: lead.id, 
+                                      organizationId: null, 
+                                      campaignId: null 
+                                    })}
+                                    title="Send message"
+                                    data-testid={`button-table-message-lead-${lead.id}`}
                                   >
-                                    <ChevronRight className="h-4 w-4" />
+                                    <MessageSquare className="h-3.5 w-3.5" />
                                   </Button>
-                                </div>
-                              </TableCell>
-                            </TableRow>
+                                </TableCell>
+                                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                                  <div className="flex justify-end gap-1">
+                                    {nextStatus && !isInactive && (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-7 text-xs"
+                                        onClick={() => requestLeadStatusChange(lead, nextStatus)}
+                                        data-testid={`button-table-advance-lead-${lead.id}`}
+                                      >
+                                        Advance
+                                      </Button>
+                                    )}
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      className="h-7 w-7"
+                                      onClick={() => openLeadEdit(lead.id)}
+                                    >
+                                      <ChevronRight className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            </EntityContextMenu>
                           );
                         })
                       )}
@@ -1354,6 +1380,8 @@ export default function Pipeline() {
                                 onDelete={() => openCampaignDelete(campaign)}
                                 onStatusAdvance={(newStatus) => requestCampaignStatusChange(campaign, newStatus)}
                                 onSendMessage={() => setComposerState({ open: true, contactId: null, organizationId: null, campaignId: campaign.id })}
+                                onAddOrder={() => handleAddOrder(campaign.id)}
+                                onScheduleDelivery={() => handleScheduleDelivery(campaign.id)}
                               />
                             ))}
                             {statusCampaigns.length === 0 && (
@@ -1478,101 +1506,113 @@ export default function Pipeline() {
                           const orderTotal = parseFloat(campaign.orderTotal || "0");
                           const progress = goalAmount > 0 ? Math.min(100, (orderTotal / goalAmount) * 100) : 0;
                           return (
-                            <TableRow 
-                              key={campaign.id} 
-                              className="cursor-pointer hover:bg-muted/50"
-                              onClick={() => openCampaignDetails(campaign.id)}
-                              data-testid={`campaign-row-${campaign.id}`}
+                            <EntityContextMenu
+                              key={campaign.id}
+                              entityType="campaign"
+                              entityId={campaign.id}
+                              entityData={{ status: campaign.status }}
+                              onViewDetails={() => openCampaignDetails(campaign.id)}
+                              onEdit={() => openCampaignEdit(campaign.id)}
+                              onDelete={() => openCampaignDelete(campaign)}
+                              onSendMessage={() => setComposerState({ open: true, contactId: null, organizationId: null, campaignId: campaign.id })}
+                              onAddOrder={() => handleAddOrder(campaign.id)}
+                              onScheduleDelivery={() => handleScheduleDelivery(campaign.id)}
                             >
-                              <TableCell>
-                                <div>
-                                  <p className="font-medium">{campaign.name}</p>
-                                  <p className="text-xs text-muted-foreground">{campaign.participantCount || 0} participants</p>
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <div>
-                                  <p className="font-medium">{campaign.organizationName}</p>
-                                  <p className="text-xs text-muted-foreground">
-                                    {campaign.organizationCity && campaign.organizationState
-                                      ? `${campaign.organizationCity}, ${campaign.organizationState}`
-                                      : "-"}
-                                  </p>
-                                </div>
-                              </TableCell>
-                              <TableCell onClick={(e) => e.stopPropagation()}>
-                                <div>
-                                  <p className="font-medium">{campaign.contactName}</p>
-                                  {campaign.contactEmail ? (
-                                    <a 
-                                      href={`mailto:${campaign.contactEmail}`}
-                                      className="text-xs text-primary hover:underline"
-                                    >
-                                      {campaign.contactEmail}
-                                    </a>
-                                  ) : (
-                                    <p className="text-xs text-muted-foreground">-</p>
-                                  )}
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <Badge className={`text-white ${campaignStatusColors[campaign.status]}`}>
-                                  {campaignStatusLabels[campaign.status]}
-                                </Badge>
-                              </TableCell>
-                              <TableCell>
-                                {goalAmount > 0 ? (
-                                  <div className="flex items-center gap-2">
-                                    <Progress value={progress} className="h-2 w-20" />
-                                    <span className="text-xs text-muted-foreground">
-                                      ${orderTotal.toFixed(0)}/${goalAmount.toFixed(0)}
-                                    </span>
+                              <TableRow 
+                                className="cursor-pointer hover:bg-muted/50"
+                                onClick={() => openCampaignDetails(campaign.id)}
+                                data-testid={`campaign-row-${campaign.id}`}
+                              >
+                                <TableCell>
+                                  <div>
+                                    <p className="font-medium">{campaign.name}</p>
+                                    <p className="text-xs text-muted-foreground">{campaign.participantCount || 0} participants</p>
                                   </div>
-                                ) : (
-                                  <span className="text-muted-foreground">-</span>
-                                )}
-                              </TableCell>
-                              <TableCell className="w-10 text-center" onClick={(e) => e.stopPropagation()}>
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  className="h-7 w-7"
-                                  onClick={() => setComposerState({ 
-                                    open: true, 
-                                    contactId: null, 
-                                    organizationId: null, 
-                                    campaignId: campaign.id 
-                                  })}
-                                  title="Send message"
-                                  data-testid={`button-table-message-campaign-${campaign.id}`}
-                                >
-                                  <MessageSquare className="h-3.5 w-3.5" />
-                                </Button>
-                              </TableCell>
-                              <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                                <div className="flex justify-end gap-1">
-                                  {nextStatus && (
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-7 text-xs"
-                                      onClick={() => requestCampaignStatusChange(campaign, nextStatus)}
-                                      data-testid={`button-table-advance-campaign-${campaign.id}`}
-                                    >
-                                      Advance
-                                    </Button>
+                                </TableCell>
+                                <TableCell>
+                                  <div>
+                                    <p className="font-medium">{campaign.organizationName}</p>
+                                    <p className="text-xs text-muted-foreground">
+                                      {campaign.organizationCity && campaign.organizationState
+                                        ? `${campaign.organizationCity}, ${campaign.organizationState}`
+                                        : "-"}
+                                    </p>
+                                  </div>
+                                </TableCell>
+                                <TableCell onClick={(e) => e.stopPropagation()}>
+                                  <div>
+                                    <p className="font-medium">{campaign.contactName}</p>
+                                    {campaign.contactEmail ? (
+                                      <a 
+                                        href={`mailto:${campaign.contactEmail}`}
+                                        className="text-xs text-primary hover:underline"
+                                      >
+                                        {campaign.contactEmail}
+                                      </a>
+                                    ) : (
+                                      <p className="text-xs text-muted-foreground">-</p>
+                                    )}
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge className={`text-white ${campaignStatusColors[campaign.status]}`}>
+                                    {campaignStatusLabels[campaign.status]}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  {goalAmount > 0 ? (
+                                    <div className="flex items-center gap-2">
+                                      <Progress value={progress} className="h-2 w-20" />
+                                      <span className="text-xs text-muted-foreground">
+                                        ${orderTotal.toFixed(0)}/${goalAmount.toFixed(0)}
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <span className="text-muted-foreground">-</span>
                                   )}
+                                </TableCell>
+                                <TableCell className="w-10 text-center" onClick={(e) => e.stopPropagation()}>
                                   <Button
                                     size="icon"
                                     variant="ghost"
                                     className="h-7 w-7"
-                                    onClick={() => openCampaignEdit(campaign.id)}
+                                    onClick={() => setComposerState({ 
+                                      open: true, 
+                                      contactId: null, 
+                                      organizationId: null, 
+                                      campaignId: campaign.id 
+                                    })}
+                                    title="Send message"
+                                    data-testid={`button-table-message-campaign-${campaign.id}`}
                                   >
-                                    <ChevronRight className="h-4 w-4" />
+                                    <MessageSquare className="h-3.5 w-3.5" />
                                   </Button>
-                                </div>
-                              </TableCell>
-                            </TableRow>
+                                </TableCell>
+                                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                                  <div className="flex justify-end gap-1">
+                                    {nextStatus && (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-7 text-xs"
+                                        onClick={() => requestCampaignStatusChange(campaign, nextStatus)}
+                                        data-testid={`button-table-advance-campaign-${campaign.id}`}
+                                      >
+                                        Advance
+                                      </Button>
+                                    )}
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      className="h-7 w-7"
+                                      onClick={() => openCampaignEdit(campaign.id)}
+                                    >
+                                      <ChevronRight className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            </EntityContextMenu>
                           );
                         })
                       )}
@@ -1704,7 +1744,16 @@ export default function Pipeline() {
           setFormState({ 
             open: true, 
             entityType: type === "lead" ? "contact" : type as any, 
-            entityId: id 
+            entityId: id,
+            presetOrganizationId: null
+          });
+        }}
+        onAddContact={(organizationId) => {
+          setFormState({
+            open: true,
+            entityType: "contact",
+            entityId: null,
+            presetOrganizationId: organizationId
           });
         }}
       />
@@ -1714,6 +1763,7 @@ export default function Pipeline() {
         entityId={formState.entityId}
         open={formState.open}
         onClose={() => setFormState({ ...formState, open: false })}
+        presetOrganizationId={formState.presetOrganizationId}
       />
 
       <DeleteConfirmDialog
