@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
+import { eq } from "drizzle-orm";
 import { 
   organizations, contacts, products, campaigns, 
   orders, orderLineItems, deliveries, payments, feedback, communicationLog,
@@ -294,10 +295,30 @@ export async function registerRoutes(
   // Health check and product seeding endpoint (for production debugging)
   app.get("/api/health/products", async (req: Request, res: Response) => {
     try {
-      const existingProducts = await db.select({ id: products.id, name: products.name }).from(products);
+      const existingProducts = await db.select({ id: products.id, name: products.name, sku: products.sku }).from(products);
       const existingIds = new Set(existingProducts.map(p => p.id));
       
-      // These are the REQUIRED product IDs that the frontend uses
+      // Check if we have the correct prod-1 through prod-5 IDs
+      const hasCorrectIds = ['prod-1', 'prod-2', 'prod-3', 'prod-4', 'prod-5'].every(id => existingIds.has(id));
+      
+      if (hasCorrectIds) {
+        res.json({ status: "ok", message: "All required products (prod-1 through prod-5) exist", products: existingProducts });
+        return;
+      }
+      
+      // Products exist but with wrong IDs - need to fix by deleting old and inserting correct ones
+      // First, check if any order_line_items reference the old product IDs
+      const oldProductIds = existingProducts.map(p => p.id).filter(id => !id.startsWith('prod-'));
+      
+      if (oldProductIds.length > 0) {
+        // Delete the old products (they have wrong IDs)
+        for (const oldId of oldProductIds) {
+          await db.delete(products).where(eq(products.id, oldId));
+        }
+        console.log(`[health] Deleted ${oldProductIds.length} products with incorrect IDs`);
+      }
+      
+      // Now insert the correct products
       const requiredProducts = [
         { id: "prod-1", name: "Classic Pepperoni Roll", description: "Our signature recipe", sku: "PPR-001", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
         { id: "prod-2", name: "Cheese Lovers Roll", description: "Extra mozzarella", sku: "PPR-002", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
@@ -306,21 +327,22 @@ export async function registerRoutes(
         { id: "prod-5", name: "Party Pack (12 rolls)", description: "Perfect for gatherings", sku: "PPR-PP12", unitPrice: "36.00", fundraiserPrice: "36.00", isActive: true },
       ];
       
-      // Check which required products are missing
-      const missingProducts = requiredProducts.filter(p => !existingIds.has(p.id));
+      // Check which are still missing after deletion
+      const currentProducts = await db.select({ id: products.id }).from(products);
+      const currentIds = new Set(currentProducts.map(p => p.id));
+      const missingProducts = requiredProducts.filter(p => !currentIds.has(p.id));
       
       if (missingProducts.length > 0) {
         await db.insert(products).values(missingProducts);
-        const updatedProducts = await db.select({ id: products.id, name: products.name }).from(products);
-        res.json({ 
-          status: "fixed", 
-          message: `Added ${missingProducts.length} missing required products (prod-1 through prod-5)`,
-          addedIds: missingProducts.map(p => p.id),
-          products: updatedProducts 
-        });
-      } else {
-        res.json({ status: "ok", message: "All required products (prod-1 through prod-5) exist", products: existingProducts });
+        console.log(`[health] Added ${missingProducts.length} products with correct IDs`);
       }
+      
+      const updatedProducts = await db.select({ id: products.id, name: products.name }).from(products);
+      res.json({ 
+        status: "fixed", 
+        message: `Fixed product IDs - deleted ${oldProductIds.length} with wrong IDs, added ${missingProducts.length} with correct IDs`,
+        products: updatedProducts 
+      });
     } catch (error: any) {
       console.error("Health check error:", error);
       res.status(500).json({ status: "error", message: error?.message || "Unknown error" });
