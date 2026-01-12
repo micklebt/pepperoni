@@ -102,6 +102,17 @@ export function EntityDetailDrawer({
     select: (campaigns: any[]) => campaigns.filter((c: any) => c.id !== entityId),
   });
 
+  // Fetch all contacts for the organization (to show primary and alternate POCs)
+  const { data: organizationContacts = [] } = useQuery({
+    queryKey: ["/api/contacts/organization", organizationId],
+    queryFn: () => fetch(`/api/contacts/organization/${organizationId}`).then(r => r.json()),
+    enabled: !!organizationId,
+  });
+
+  // Separate primary and alternate contacts
+  const primaryContacts = organizationContacts.filter((c: any) => c.isPrimary && c.isActive);
+  const alternateContacts = organizationContacts.filter((c: any) => !c.isPrimary && c.isActive);
+
   const isLoading = contactLoading || campaignLoading || orgLoading;
 
   const formatDate = (date: string | null) => {
@@ -237,6 +248,59 @@ export function EntityDetailDrawer({
                         </div>
                       </div>
                     )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Alternate POC Section */}
+              {alternateContacts.length > 0 && (
+                <Card data-testid="alternate-contacts-card">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <User className="w-4 h-4" />
+                      Alternate Contacts
+                      <Badge variant="outline" className="text-xs">{alternateContacts.length}</Badge>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {alternateContacts.map((altContact: any) => (
+                      <div 
+                        key={altContact.id} 
+                        className="p-3 border rounded-lg space-y-2"
+                        data-testid={`alternate-contact-${altContact.id}`}
+                      >
+                        <div className="font-medium text-sm">
+                          {altContact.firstName} {altContact.lastName}
+                          {altContact.role && (
+                            <span className="text-muted-foreground font-normal ml-2">
+                              ({altContact.role})
+                            </span>
+                          )}
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 text-xs">
+                            <Mail className="w-3 h-3 text-muted-foreground" />
+                            <a 
+                              href={`mailto:${altContact.email}`} 
+                              className="text-primary hover:underline"
+                            >
+                              {altContact.email}
+                            </a>
+                          </div>
+                          {altContact.phone && (
+                            <div className="flex items-center gap-2 text-xs">
+                              <Phone className="w-3 h-3 text-muted-foreground" />
+                              <a 
+                                href={`tel:${altContact.phone.replace(/[^\d+]/g, '')}`} 
+                                className="text-primary hover:underline"
+                              >
+                                {altContact.phone}
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
                   </CardContent>
                 </Card>
               )}
@@ -403,6 +467,89 @@ export function EntityDetailDrawer({
                         </div>
                       </div>
                     )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Organization Contacts for Campaign View */}
+              {(primaryContacts.length > 0 || alternateContacts.length > 0) && (
+                <Card data-testid="campaign-contacts-card">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <User className="w-4 h-4" />
+                      Organization Contacts
+                      <Badge variant="outline" className="text-xs">
+                        {primaryContacts.length + alternateContacts.length}
+                      </Badge>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {primaryContacts.map((poc: any) => (
+                      <div 
+                        key={poc.id} 
+                        className="p-3 border rounded-lg space-y-2 bg-primary/5 border-primary/20"
+                        data-testid={`primary-contact-${poc.id}`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="font-medium text-sm">
+                            {poc.firstName} {poc.lastName}
+                          </div>
+                          <Badge variant="default" className="text-xs">Primary</Badge>
+                        </div>
+                        {poc.role && (
+                          <div className="text-xs text-muted-foreground">{poc.role}</div>
+                        )}
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 text-xs">
+                            <Mail className="w-3 h-3 text-muted-foreground" />
+                            <a href={`mailto:${poc.email}`} className="text-primary hover:underline">
+                              {poc.email}
+                            </a>
+                          </div>
+                          {poc.phone && (
+                            <div className="flex items-center gap-2 text-xs">
+                              <Phone className="w-3 h-3 text-muted-foreground" />
+                              <a href={`tel:${poc.phone.replace(/[^\d+]/g, '')}`} className="text-primary hover:underline">
+                                {poc.phone}
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    {alternateContacts.map((altContact: any) => (
+                      <div 
+                        key={altContact.id} 
+                        className="p-3 border rounded-lg space-y-2"
+                        data-testid={`campaign-alternate-contact-${altContact.id}`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="font-medium text-sm">
+                            {altContact.firstName} {altContact.lastName}
+                          </div>
+                          <Badge variant="outline" className="text-xs">Alternate</Badge>
+                        </div>
+                        {altContact.role && (
+                          <div className="text-xs text-muted-foreground">{altContact.role}</div>
+                        )}
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 text-xs">
+                            <Mail className="w-3 h-3 text-muted-foreground" />
+                            <a href={`mailto:${altContact.email}`} className="text-primary hover:underline">
+                              {altContact.email}
+                            </a>
+                          </div>
+                          {altContact.phone && (
+                            <div className="flex items-center gap-2 text-xs">
+                              <Phone className="w-3 h-3 text-muted-foreground" />
+                              <a href={`tel:${altContact.phone.replace(/[^\d+]/g, '')}`} className="text-primary hover:underline">
+                                {altContact.phone}
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
                   </CardContent>
                 </Card>
               )}

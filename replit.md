@@ -36,6 +36,25 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 - "Previous Campaigns" tab in EntityDetailDrawer
 - Shows past fundraisers for each organization with status and date range
 
+### Alternate POC (Point of Contact) Display
+- Organization contacts displayed in detail drawers for both leads and campaigns
+- Shows primary contacts with highlighted styling and alternate contacts
+- Full contact info: name, role, email, phone with clickable links
+
+### Order Collection Form Enhancements
+- **State-Based Tax Calculation**:
+  - West Virginia (WV): 7.5% tax automatically applied (required)
+  - Ohio (OH): 5.75% optional tax with opt-in toggle
+  - Pennsylvania (PA): 6% optional tax with opt-in toggle
+  - Other states: No tax applied
+- **Optional Delivery Fees**:
+  - Trip Fee: Optional flat fee for delivery trips
+  - Mileage Fee: Optional fee for delivery mileage
+- **Amount Raised Breakdown**:
+  - Shows total amount raised for the organization (40% profit margin)
+  - Per-product breakdown of fundraising profit
+- All fees and tax data persisted to database for audit purposes
+
 ### Pipeline Dashboard Enhancement
 - Added interactive pipeline dashboard with drill-down capabilities
 - Click on lead/campaign cards to open detail drawer with tabbed views (Overview, Orders, Communications)

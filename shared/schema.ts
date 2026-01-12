@@ -118,8 +118,13 @@ export const orders = pgTable("orders", {
   orderNumber: text("order_number").unique(),
   status: orderStatusEnum("status").default('draft'),
   subtotal: decimal("subtotal", { precision: 10, scale: 2 }),
+  tripFee: decimal("trip_fee", { precision: 10, scale: 2 }), // Optional trip fee
+  mileageFee: decimal("mileage_fee", { precision: 10, scale: 2 }), // Optional mileage fee
+  taxRate: decimal("tax_rate", { precision: 5, scale: 4 }), // Tax rate applied (e.g., 0.075 for 7.5%)
   tax: decimal("tax", { precision: 10, scale: 2 }),
   total: decimal("total", { precision: 10, scale: 2 }),
+  deliveryState: text("delivery_state"), // State for tax calculation (WV, OH, PA, etc.)
+  taxOptIn: boolean("tax_opt_in").default(false), // For optional tax states like OH, PA
   submittedAt: timestamp("submitted_at"),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),

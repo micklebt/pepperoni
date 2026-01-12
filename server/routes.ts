@@ -57,9 +57,21 @@ const orderSchema = z.object({
   contactName: z.string().min(2, "Contact name is required"),
   contactEmail: z.string().email("Valid email is required"),
   contactPhone: z.string().optional().nullable(),
+  deliveryState: z.string().default("WV"),
+  taxOptIn: z.boolean().default(false),
+  tripFee: z.number().min(0).default(0),
+  mileageFee: z.number().min(0).default(0),
   items: z.array(orderLineItemSchema),
   notes: z.string().optional().nullable(),
 });
+
+// State tax configuration (same as frontend)
+const STATE_TAX_CONFIG: Record<string, { rate: number; required: boolean }> = {
+  WV: { rate: 0.075, required: true },
+  OH: { rate: 0.0575, required: false },
+  PA: { rate: 0.06, required: false },
+  OTHER: { rate: 0, required: false },
+};
 
 const deliverySchema = z.object({
   orderId: z.string().min(1, "Order ID is required"),
@@ -344,12 +356,12 @@ export async function registerRoutes(
         firstName: data.firstName,
         lastName: data.lastName,
         email: data.email,
-        phone: data.phone || null,
-        role: data.role || null,
+        phone: data.phone || undefined,
+        role: data.role || undefined,
         isPrimary: true,
         leadStatus: "new",
         leadSource: data.leadSource || "Web Form",
-        notes: goalInfo.length > 0 ? goalInfo.join(", ") : null,
+        notes: goalInfo.length > 0 ? goalInfo.join(", ") : undefined,
       });
       
       res.status(201).json({ 
@@ -384,22 +396,40 @@ export async function registerRoutes(
         return res.status(400).json({ error: "At least one item must have quantity > 0" });
       }
       
-      // Calculate totals as numbers first
+      // Calculate subtotal
       const subtotalNum = validItems.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
-      const taxNum = subtotalNum * 0.06;
-      const totalNum = subtotalNum + taxNum;
+      
+      // Calculate tax based on state
+      const stateConfig = STATE_TAX_CONFIG[data.deliveryState] || STATE_TAX_CONFIG.OTHER;
+      const shouldApplyTax = stateConfig.required || (data.taxOptIn && !stateConfig.required);
+      const taxRate = shouldApplyTax ? stateConfig.rate : 0;
+      const taxNum = subtotalNum * taxRate;
+      
+      // Calculate fees
+      const tripFeeNum = data.tripFee || 0;
+      const mileageFeeNum = data.mileageFee || 0;
+      const feesTotal = tripFeeNum + mileageFeeNum;
+      
+      // Calculate total
+      const totalNum = subtotalNum + taxNum + feesTotal;
       
       // Generate order number
       const orderNumber = `ORD-${Date.now().toString(36).toUpperCase()}`;
       
       // Create order with string values for decimal columns
+      // Always persist fee values (including zero) for audit purposes
       const order = await storage.createOrder({
         campaignId: data.campaignId || null,
         orderNumber,
         status: "submitted",
         subtotal: subtotalNum.toFixed(2),
+        tripFee: tripFeeNum.toFixed(2),
+        mileageFee: mileageFeeNum.toFixed(2),
+        taxRate: taxRate.toFixed(4),
         tax: taxNum.toFixed(2),
         total: totalNum.toFixed(2),
+        deliveryState: data.deliveryState,
+        taxOptIn: data.taxOptIn,
         submittedAt: new Date(),
         notes: `Contact: ${data.contactName} (${data.contactEmail}), Org: ${data.organizationName}. ${data.notes || ''}`.trim(),
       });
@@ -809,7 +839,16 @@ export async function registerRoutes(
         });
       }
       
-      const updated = await storage.updateContact(req.params.id, parseResult.data);
+      // Transform nullable fields to undefined for storage compatibility
+      const contactData = {
+        ...parseResult.data,
+        phone: parseResult.data.phone ?? undefined,
+        organizationId: parseResult.data.organizationId ?? undefined,
+        role: parseResult.data.role ?? undefined,
+        leadSource: parseResult.data.leadSource ?? undefined,
+        notes: parseResult.data.notes ?? undefined,
+      };
+      const updated = await storage.updateContact(req.params.id, contactData);
       if (!updated) {
         return res.status(404).json({ error: "Contact not found" });
       }

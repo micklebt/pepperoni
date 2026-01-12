@@ -22,8 +22,13 @@ import {
   Users,
   Calculator,
   CheckCircle2,
-  Sparkles
+  Sparkles,
+  MapPin,
+  Truck,
+  Car
 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 
 const lineItemSchema = z.object({
   productId: z.string(),
@@ -32,6 +37,14 @@ const lineItemSchema = z.object({
   unitPrice: z.number(),
   participantName: z.string().optional(),
 });
+
+// State tax configuration
+const STATE_TAX_CONFIG: Record<string, { rate: number; required: boolean; label: string }> = {
+  WV: { rate: 0.075, required: true, label: "West Virginia (7.5% required)" },
+  OH: { rate: 0.0575, required: false, label: "Ohio (5.75% optional)" },
+  PA: { rate: 0.06, required: false, label: "Pennsylvania (6% optional)" },
+  OTHER: { rate: 0, required: false, label: "Other State (no tax)" },
+};
 
 const createFormSchema = (isDevMode: boolean) => {
   return z.object({
@@ -46,6 +59,10 @@ const createFormSchema = (isDevMode: boolean) => {
       ? z.string().optional() 
       : z.string().email("Valid email is required"),
     contactPhone: z.string().optional(),
+    deliveryState: z.string().default("WV"),
+    taxOptIn: z.boolean().default(false),
+    tripFee: z.number().min(0).optional(),
+    mileageFee: z.number().min(0).optional(),
     items: z.array(lineItemSchema),
     notes: z.string().optional(),
   });
@@ -76,6 +93,10 @@ export function OrderCollectionForm() {
       contactName: "",
       contactEmail: "",
       contactPhone: "",
+      deliveryState: "WV",
+      taxOptIn: false,
+      tripFee: 0,
+      mileageFee: 0,
       items: sampleProducts.map((p) => ({
         productId: p.id,
         productName: p.name,
@@ -98,6 +119,10 @@ export function OrderCollectionForm() {
           contactName: sampleData.contactName || "",
           contactEmail: sampleData.contactEmail || "",
           contactPhone: sampleData.contactPhone || "",
+          deliveryState: sampleData.deliveryState || "WV",
+          taxOptIn: sampleData.taxOptIn || false,
+          tripFee: sampleData.tripFee || 0,
+          mileageFee: sampleData.mileageFee || 0,
           items: sampleData.items || sampleProducts.map((p) => ({
             productId: p.id,
             productName: p.name,
@@ -111,17 +136,45 @@ export function OrderCollectionForm() {
     }
   }, [devModeState.enabled, devModeState.selectedPreset, getSampleData, form]);
 
+  // Helper to safely parse number with NaN guard
+  const safeParseFloat = (value: string): number => {
+    const parsed = parseFloat(value);
+    return isNaN(parsed) ? 0 : parsed;
+  };
+
   const { fields } = useFieldArray({
     control: form.control,
     name: "items",
   });
 
   const watchedItems = form.watch("items");
+  const watchedState = form.watch("deliveryState");
+  const watchedTaxOptIn = form.watch("taxOptIn");
+  const watchedTripFee = form.watch("tripFee") || 0;
+  const watchedMileageFee = form.watch("mileageFee") || 0;
   
   const subtotal = watchedItems.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
   const itemCount = watchedItems.reduce((sum, item) => sum + item.quantity, 0);
-  const tax = subtotal * 0.06;
-  const total = subtotal + tax;
+  
+  // Calculate tax based on state
+  const stateConfig = STATE_TAX_CONFIG[watchedState] || STATE_TAX_CONFIG.OTHER;
+  const shouldApplyTax = stateConfig.required || (watchedTaxOptIn && !stateConfig.required);
+  const taxRate = shouldApplyTax ? stateConfig.rate : 0;
+  const taxableAmount = subtotal; // Tax only applies to products, not fees
+  const tax = taxableAmount * taxRate;
+  
+  // Calculate total with fees
+  const feesTotal = watchedTripFee + watchedMileageFee;
+  const total = subtotal + tax + feesTotal;
+  
+  // Calculate amount raised per product (fundraiser profit)
+  const getAmountRaised = (unitPrice: number, quantity: number) => {
+    // Assume fundraiser price is 60% of retail (40% profit margin)
+    const profitMargin = 0.40;
+    return unitPrice * quantity * profitMargin;
+  };
+  
+  const totalRaised = watchedItems.reduce((sum, item) => sum + getAmountRaised(item.unitPrice, item.quantity), 0);
 
   const submitMutation = useMutation({
     mutationFn: async (data: FormData) => {
@@ -287,6 +340,141 @@ export function OrderCollectionForm() {
                 />
               </div>
 
+              {/* Delivery State & Tax Section */}
+              <div className="p-4 bg-muted/30 rounded-lg space-y-4">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <MapPin className="w-5 h-5 text-primary" />
+                  Delivery Location & Tax
+                </h3>
+                
+                <div className="grid md:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="deliveryState"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Delivery State</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-delivery-state">
+                              <SelectValue placeholder="Select state" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="WV">West Virginia</SelectItem>
+                            <SelectItem value="OH">Ohio</SelectItem>
+                            <SelectItem value="PA">Pennsylvania</SelectItem>
+                            <SelectItem value="OTHER">Other State</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Show tax opt-in toggle for optional tax states */}
+                  {!stateConfig.required && stateConfig.rate > 0 && (
+                    <FormField
+                      control={form.control}
+                      name="taxOptIn"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                          <div className="space-y-0.5">
+                            <FormLabel>Include Sales Tax?</FormLabel>
+                            <div className="text-xs text-muted-foreground">
+                              {(stateConfig.rate * 100).toFixed(2)}% tax is optional for {watchedState}
+                            </div>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              data-testid="switch-tax-opt-in"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  )}
+
+                  {watchedState === "WV" && (
+                    <div className="md:col-span-1 flex items-center p-3 bg-primary/10 rounded-lg border border-primary/20">
+                      <div className="text-sm text-primary">
+                        <span className="font-medium">7.5% WV Sales Tax</span> will be automatically applied
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Optional Fees Section */}
+              <div className="p-4 bg-muted/30 rounded-lg space-y-4">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Truck className="w-5 h-5 text-primary" />
+                  Optional Delivery Fees
+                </h3>
+                
+                <div className="grid md:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="tripFee"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="flex items-center gap-2">
+                          <Car className="w-4 h-4" />
+                          Trip Fee
+                        </FormLabel>
+                        <FormControl>
+                          <div className="relative">
+                            <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                            <Input 
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              placeholder="0.00"
+                              className="pl-8"
+                              {...field}
+                              onChange={(e) => field.onChange(safeParseFloat(e.target.value))}
+                              data-testid="input-trip-fee" 
+                            />
+                          </div>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="mileageFee"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="flex items-center gap-2">
+                          <MapPin className="w-4 h-4" />
+                          Mileage Fee
+                        </FormLabel>
+                        <FormControl>
+                          <div className="relative">
+                            <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                            <Input 
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              placeholder="0.00"
+                              className="pl-8"
+                              {...field}
+                              onChange={(e) => field.onChange(safeParseFloat(e.target.value))}
+                              data-testid="input-mileage-fee" 
+                            />
+                          </div>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-semibold flex items-center gap-2">
@@ -393,14 +581,65 @@ export function OrderCollectionForm() {
                   <span className="text-muted-foreground">Subtotal ({itemCount} items)</span>
                   <span className="font-medium">${subtotal.toFixed(2)}</span>
                 </div>
+                
+                {/* Trip Fee */}
+                {watchedTripFee > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Trip Fee</span>
+                    <span className="font-medium">${watchedTripFee.toFixed(2)}</span>
+                  </div>
+                )}
+                
+                {/* Mileage Fee */}
+                {watchedMileageFee > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Mileage Fee</span>
+                    <span className="font-medium">${watchedMileageFee.toFixed(2)}</span>
+                  </div>
+                )}
+                
+                {/* Tax with state info */}
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Tax (6%)</span>
+                  <span className="text-muted-foreground">
+                    Tax ({(taxRate * 100).toFixed(1)}% {watchedState})
+                    {!stateConfig.required && stateConfig.rate > 0 && (
+                      <span className="text-xs ml-1">
+                        {watchedTaxOptIn ? "(included)" : "(not included)"}
+                      </span>
+                    )}
+                  </span>
                   <span className="font-medium">${tax.toFixed(2)}</span>
                 </div>
+                
                 <div className="flex justify-between text-lg font-bold border-t pt-2">
                   <span>Total</span>
                   <span className="text-primary">${total.toFixed(2)}</span>
                 </div>
+                
+                {/* Amount Raised Breakdown */}
+                {totalRaised > 0 && (
+                  <div className="border-t pt-2 mt-2 space-y-1">
+                    <div className="flex justify-between text-sm font-semibold text-primary">
+                      <span className="flex items-center gap-1">
+                        <Sparkles className="w-4 h-4" />
+                        Amount Raised for Your Organization
+                      </span>
+                      <span>${totalRaised.toFixed(2)}</span>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Breakdown by product:
+                    </div>
+                    {watchedItems.filter(item => item.quantity > 0).map((item, idx) => {
+                      const raised = getAmountRaised(item.unitPrice, item.quantity);
+                      return (
+                        <div key={idx} className="flex justify-between text-xs text-muted-foreground pl-4">
+                          <span>{item.productName} ({item.quantity}x)</span>
+                          <span>${raised.toFixed(2)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <Button 
