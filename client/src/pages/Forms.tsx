@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LeadInquiryForm } from "@/components/forms/LeadInquiryForm";
 import { OrderCollectionForm } from "@/components/forms/OrderCollectionForm";
@@ -7,6 +7,8 @@ import { DeliveryTrackingForm } from "@/components/forms/DeliveryTrackingForm";
 import { NavHeader } from "@/components/NavHeader";
 import { DevModeProvider } from "@/contexts/DevModeContext";
 import { DevModeToggle } from "@/components/DevModeToggle";
+import { useAuth } from "@/contexts/AuthContext";
+import { hasFormTabAccess } from "@/lib/permissions";
 import { 
   UserPlus, 
   ShoppingCart, 
@@ -18,15 +20,27 @@ import {
   Star
 } from "lucide-react";
 
-export default function Forms() {
-  const [activeTab, setActiveTab] = useState("inquiry");
+const allFormTabs = [
+  { id: "inquiry", label: "Lead Inquiry", icon: UserPlus, description: "New customer signup" },
+  { id: "order", label: "Order Collection", icon: ShoppingCart, description: "Aggregate orders" },
+  { id: "delivery", label: "Delivery", icon: Truck, description: "Schedule deliveries" },
+  { id: "feedback", label: "Feedback", icon: MessageSquare, description: "Customer feedback" },
+];
 
-  const formTabs = [
-    { id: "inquiry", label: "Lead Inquiry", icon: UserPlus, description: "New customer signup" },
-    { id: "order", label: "Order Collection", icon: ShoppingCart, description: "Aggregate orders" },
-    { id: "delivery", label: "Delivery", icon: Truck, description: "Schedule deliveries" },
-    { id: "feedback", label: "Feedback", icon: MessageSquare, description: "Customer feedback" },
-  ];
+export default function Forms() {
+  const { role } = useAuth();
+  
+  const formTabs = useMemo(() => {
+    return allFormTabs.filter((tab) => hasFormTabAccess(role, tab.id));
+  }, [role]);
+
+  const [activeTab, setActiveTab] = useState(() => formTabs[0]?.id || "inquiry");
+  
+  useEffect(() => {
+    if (formTabs.length > 0 && !formTabs.find(tab => tab.id === activeTab)) {
+      setActiveTab(formTabs[0].id);
+    }
+  }, [formTabs, activeTab]);
 
   return (
     <DevModeProvider>
@@ -47,7 +61,10 @@ export default function Forms() {
           <DevModeToggle />
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 h-auto" data-testid="form-tabs">
+            <TabsList 
+              className={`grid w-full h-auto ${formTabs.length === 1 ? 'grid-cols-1' : formTabs.length === 2 ? 'grid-cols-2' : formTabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2 md:grid-cols-4'}`} 
+              data-testid="form-tabs"
+            >
               {formTabs.map((tab) => {
                 const TabIcon = tab.icon;
                 return (

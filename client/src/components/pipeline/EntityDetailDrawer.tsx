@@ -10,7 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { 
   Building2, User, Target, Package, Truck, MessageSquare, 
   Mail, Phone, Calendar, DollarSign, Edit, Trash2, Plus,
-  CheckCircle2, Clock, AlertCircle, X, MapPin, ExternalLink
+  CheckCircle2, Clock, AlertCircle, X, MapPin, ExternalLink, History
 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -93,6 +93,13 @@ export function EntityDetailDrawer({
     queryKey: ["/api/communications/campaign", entityType === "campaign" ? entityId : null],
     queryFn: () => fetch(`/api/communications/campaign/${entityId}`).then(r => r.json()),
     enabled: entityType === "campaign" && !!entityId,
+  });
+
+  const { data: previousCampaigns = [] } = useQuery({
+    queryKey: ["/api/campaigns/organization", campaign?.organizationId, entityId],
+    queryFn: () => fetch(`/api/campaigns/organization/${campaign?.organizationId}`).then(r => r.json()),
+    enabled: entityType === "campaign" && !!campaign?.organizationId,
+    select: (campaigns: any[]) => campaigns.filter((c: any) => c.id !== entityId),
   });
 
   const isLoading = contactLoading || campaignLoading || orgLoading;
@@ -310,11 +317,12 @@ export function EntityDetailDrawer({
         </SheetHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="orders">Orders</TabsTrigger>
             <TabsTrigger value="delivery">Delivery</TabsTrigger>
             <TabsTrigger value="communications">Activity</TabsTrigger>
+            <TabsTrigger value="history" data-testid="tab-previous-campaigns">History</TabsTrigger>
           </TabsList>
 
           <ScrollArea className="flex-1 mt-4">
@@ -466,6 +474,50 @@ export function EntityDetailDrawer({
                       )}
                       <div className="text-xs text-muted-foreground mt-2">
                         {formatDate(comm.createdAt)}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </TabsContent>
+
+            <TabsContent value="history" className="space-y-4 mt-0" data-testid="previous-campaigns-content">
+              <div className="flex items-center gap-2 mb-2">
+                <History className="w-4 h-4 text-muted-foreground" />
+                <span className="text-sm font-medium">Previous Campaigns</span>
+                <Badge variant="outline" className="text-xs">{previousCampaigns.length}</Badge>
+              </div>
+              {previousCampaigns.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground text-sm">
+                  No previous campaigns for this organization
+                </div>
+              ) : (
+                previousCampaigns.map((prevCampaign: any) => (
+                  <Card key={prevCampaign.id} className="hover-elevate" data-testid={`previous-campaign-${prevCampaign.id}`}>
+                    <CardContent className="p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-medium text-sm">{prevCampaign.name}</div>
+                          <div className="text-xs text-muted-foreground mt-1">
+                            {formatDate(prevCampaign.startDate)} - {formatDate(prevCampaign.endDate)}
+                          </div>
+                        </div>
+                        <Badge 
+                          variant="secondary" 
+                          className={`text-white text-xs ${campaignStatusColors[prevCampaign.status] || 'bg-gray-500'}`}
+                        >
+                          {prevCampaign.status}
+                        </Badge>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 mt-2 text-xs">
+                        <div>
+                          <span className="text-muted-foreground">Goal:</span>
+                          <span className="ml-1 font-medium">{formatCurrency(prevCampaign.goalAmount)}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Participants:</span>
+                          <span className="ml-1 font-medium">{prevCampaign.participantCount || 0}</span>
+                        </div>
                       </div>
                     </CardContent>
                   </Card>

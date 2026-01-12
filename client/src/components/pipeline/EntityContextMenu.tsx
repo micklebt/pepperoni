@@ -13,7 +13,7 @@ import {
 import { 
   Eye, Edit, Trash2, ArrowRight, Phone, Mail, 
   MessageSquare, CheckCircle2, XCircle, AlertCircle,
-  Package, Truck, DollarSign, Plus
+  Package, Truck, DollarSign, Plus, Archive, ArchiveRestore
 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -28,6 +28,8 @@ interface EntityContextMenuProps {
   onDelete: () => void;
   onStatusChange?: (newStatus: string) => void;
   onSendMessage?: () => void;
+  onArchive?: () => void;
+  onRestore?: () => void;
 }
 
 const leadStatuses = [
@@ -77,6 +79,8 @@ export function EntityContextMenu({
   onDelete,
   onStatusChange,
   onSendMessage,
+  onArchive,
+  onRestore,
 }: EntityContextMenuProps) {
   const { toast } = useToast();
 
@@ -231,6 +235,31 @@ export function EntityContextMenu({
               <Truck className="w-4 h-4" />
               Schedule Delivery
             </ContextMenuItem>
+          </>
+        )}
+
+        {entityType === "lead" && (
+          <>
+            <ContextMenuSeparator />
+            {entityData?.isActive !== false ? (
+              <ContextMenuItem 
+                onClick={onArchive}
+                className="gap-2"
+                data-testid="context-archive"
+              >
+                <Archive className="w-4 h-4" />
+                Archive Contact
+              </ContextMenuItem>
+            ) : (
+              <ContextMenuItem 
+                onClick={onRestore}
+                className="gap-2"
+                data-testid="context-restore"
+              >
+                <ArchiveRestore className="w-4 h-4" />
+                Restore Contact
+              </ContextMenuItem>
+            )}
           </>
         )}
 

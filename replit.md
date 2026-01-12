@@ -8,6 +8,34 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 
 ## Recent Changes (January 2026)
 
+### Authentication & Role-Based Access Control
+- Complete authentication system with login/logout functionality
+- Four user roles: `admin`, `ops`, `driver`, `customer`
+- Session-based authentication with SHA-256 password hashing
+- Role-based route protection via `ProtectedRoute` component
+- Default seeded users: admin/admin123, ops/ops123, driver/driver123, customer/customer123
+
+### Permissions System
+- **Admin**: Access to all routes and features
+- **Ops (Operations Manager)**: Pipeline, Templates, Forms, About
+- **Driver**: Forms (Delivery, Feedback only), About
+- **Customer**: Forms (Lead Inquiry only), About
+
+### Communication Templates
+- Full CRUD for email/SMS templates at `/templates` route
+- Template categories: lead_nurture, campaign_kickoff, order_confirmation, delivery_notification, feedback_request, campaign_reminder
+- Mail merge variables: {{firstName}}, {{lastName}}, {{organizationName}}, {{campaignName}}, {{orderTotal}}, etc.
+- 7 default templates seeded in demo data
+
+### Inactive Contacts Management
+- Toggle to show/hide inactive contacts in Pipeline
+- Archive/restore operations via context menu and detail drawer
+- Visual indicators for inactive contacts (strikethrough, muted styling)
+
+### Campaign History
+- "Previous Campaigns" tab in EntityDetailDrawer
+- Shows past fundraisers for each organization with status and date range
+
 ### Pipeline Dashboard Enhancement
 - Added interactive pipeline dashboard with drill-down capabilities
 - Click on lead/campaign cards to open detail drawer with tabbed views (Overview, Orders, Communications)
@@ -15,15 +43,24 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 - Full CRUD operations for all entities through modal dialogs
 
 ### Key Components
+- `AuthContext`: Authentication state provider
+- `ProtectedRoute`: Route protection by role
+- `Templates.tsx`: Communication template management page
+- `Login.tsx`: Login page with branded design
 - `EntityDetailDrawer`: Slide-out drawer for viewing entity details with related data
 - `EntityContextMenu`: Right-click menu with status changes and actions
 - `EntityFormDialog`: Modal forms for creating/editing contacts, campaigns, organizations
 - `DeleteConfirmDialog`: Confirmation dialog for delete operations
 
-### API Endpoints Added
-- `POST /api/campaigns`: Create new campaign
-- `GET /api/orders/campaign/:campaignId`: Get orders by campaign
-- Full CRUD routes for organizations, contacts, campaigns, orders, deliveries, feedback, communications
+### API Endpoints
+- `POST /api/auth/login`: User authentication
+- `POST /api/auth/logout`: Session logout
+- `GET /api/auth/me`: Get current user
+- `GET /api/contacts/active`: Get active contacts
+- `GET /api/contacts/inactive`: Get inactive contacts
+- `PUT /api/contacts/:id/archive`: Archive contact
+- `PUT /api/contacts/:id/restore`: Restore contact
+- Full CRUD for templates, organizations, contacts, campaigns, orders, deliveries, feedback, communications
 
 ### Card Layout (Updated January 2026)
 Lead and Campaign cards now display:

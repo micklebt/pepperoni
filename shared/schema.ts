@@ -10,13 +10,39 @@ export const orderStatusEnum = pgEnum('order_status', ['draft', 'submitted', 'in
 export const deliveryStatusEnum = pgEnum('delivery_status', ['scheduled', 'in_transit', 'delivered', 'confirmed', 'issue_reported']);
 export const paymentStatusEnum = pgEnum('payment_status', ['pending', 'invoiced', 'partial', 'paid', 'refunded']);
 
-// Users table (for internal staff)
+// Role-based access control enums
+export const userRoleEnum = pgEnum('user_role', ['admin', 'ops', 'driver', 'customer']);
+export const templateTypeEnum = pgEnum('template_type', ['email', 'sms']);
+
+// Users table (for internal staff and customers)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
+  email: text("email"),
   password: text("password").notNull(),
-  role: text("role").default('staff'),
+  role: userRoleEnum("role").default('ops'),
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  phone: text("phone"),
+  isActive: boolean("is_active").default(true),
+  lastLoginAt: timestamp("last_login_at"),
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Communication Templates table
+export const communicationTemplates = pgTable("communication_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  type: templateTypeEnum("type").default('email'),
+  subject: text("subject"), // for email templates
+  content: text("content").notNull(),
+  description: text("description"),
+  variables: text("variables"), // comma-separated list of merge fields like {{firstName}}, {{organizationName}}
+  category: text("category"), // lead_nurture, campaign_kickoff, order_confirmation, delivery_notification, feedback_request
+  isActive: boolean("is_active").default(true),
+  createdBy: varchar("created_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 // Organizations/Groups table
@@ -46,6 +72,7 @@ export const contacts = pgTable("contacts", {
   phone: text("phone"),
   role: text("role"), // coordinator, teacher, coach, etc.
   isPrimary: boolean("is_primary").default(true),
+  isActive: boolean("is_active").default(true), // false = past/archived contact
   leadStatus: leadStatusEnum("lead_status").default('new'),
   leadSource: text("lead_source"), // web form, referral, phone, etc.
   notes: text("notes"),
@@ -251,9 +278,19 @@ export const feedbackRelations = relations(feedback, ({ one }) => ({
 }));
 
 // Insert Schemas
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+  lastLoginAt: true,
+}).extend({
+  email: z.string().email().optional().nullable(),
+  role: z.enum(['admin', 'ops', 'driver', 'customer']).optional(),
+});
+
+export const insertCommunicationTemplateSchema = createInsertSchema(communicationTemplates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({
@@ -341,6 +378,11 @@ export type InsertFeedback = z.infer<typeof insertFeedbackSchema>;
 export type Feedback = typeof feedback.$inferSelect;
 export type InsertCommunicationLog = z.infer<typeof insertCommunicationLogSchema>;
 export type CommunicationLog = typeof communicationLog.$inferSelect;
+export type InsertCommunicationTemplate = z.infer<typeof insertCommunicationTemplateSchema>;
+export type CommunicationTemplate = typeof communicationTemplates.$inferSelect;
+
+// Role and permission types
+export type UserRole = 'admin' | 'ops' | 'driver' | 'customer';
 
 // Workflow Step Types (keeping existing types)
 export type FlowchartSymbol = 'terminal' | 'process' | 'decision' | 'data' | 'document' | 'connector';

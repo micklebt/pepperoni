@@ -4,9 +4,24 @@ import { storage } from "./storage";
 import { db } from "./db";
 import { 
   organizations, contacts, products, campaigns, 
-  orders, orderLineItems, deliveries, payments, feedback, communicationLog 
+  orders, orderLineItems, deliveries, payments, feedback, communicationLog,
+  communicationTemplates, users
 } from "../shared/schema";
 import { z } from "zod";
+import crypto from "crypto";
+
+function hashPassword(password: string): string {
+  return crypto.createHash("sha256").update(password).digest("hex");
+}
+
+function verifyPassword(password: string, hashedPassword: string): boolean {
+  return hashPassword(password) === hashedPassword;
+}
+
+const loginSchema = z.object({
+  username: z.string().min(1, "Username is required"),
+  password: z.string().min(1, "Password is required"),
+});
 
 // Validation schemas for incoming requests
 const leadInquirySchema = z.object({
@@ -93,6 +108,7 @@ const updateContactSchema = z.object({
   phone: z.string().optional().nullable(),
   role: z.string().optional().nullable(),
   isPrimary: z.boolean().optional(),
+  isActive: z.boolean().optional(),
   leadStatus: z.enum(['new', 'contacted', 'qualified', 'converted', 'lost']).optional(),
   leadSource: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
@@ -180,11 +196,117 @@ const createCommunicationSchema = z.object({
   sentBy: z.string().optional().nullable(),
 });
 
+const createTemplateSchema = z.object({
+  name: z.string().min(2, "Template name is required"),
+  type: z.enum(['email', 'sms']).default('email'),
+  subject: z.string().optional().nullable(),
+  content: z.string().min(1, "Content is required"),
+  description: z.string().optional().nullable(),
+  variables: z.string().optional().nullable(),
+  category: z.string().optional().nullable(),
+  isActive: z.boolean().optional().default(true),
+  createdBy: z.string().optional().nullable(),
+});
+
+const updateTemplateSchema = z.object({
+  name: z.string().min(2).optional(),
+  type: z.enum(['email', 'sms']).optional(),
+  subject: z.string().optional().nullable(),
+  content: z.string().min(1).optional(),
+  description: z.string().optional().nullable(),
+  variables: z.string().optional().nullable(),
+  category: z.string().optional().nullable(),
+  isActive: z.boolean().optional(),
+}).partial();
+
+const createUserSchema = z.object({
+  username: z.string().min(2, "Username is required"),
+  email: z.string().email().optional().nullable(),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+  role: z.enum(['admin', 'ops', 'driver', 'customer']).optional().default('ops'),
+  firstName: z.string().optional().nullable(),
+  lastName: z.string().optional().nullable(),
+  phone: z.string().optional().nullable(),
+  isActive: z.boolean().optional().default(true),
+});
+
+const updateUserSchema = z.object({
+  username: z.string().min(2).optional(),
+  email: z.string().email().optional().nullable(),
+  password: z.string().min(6).optional(),
+  role: z.enum(['admin', 'ops', 'driver', 'customer']).optional(),
+  firstName: z.string().optional().nullable(),
+  lastName: z.string().optional().nullable(),
+  phone: z.string().optional().nullable(),
+  isActive: z.boolean().optional(),
+}).partial();
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
   
+  // Authentication endpoints
+  app.post("/api/auth/login", async (req: Request, res: Response) => {
+    try {
+      const parseResult = loginSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: "Invalid credentials" });
+      }
+
+      const { username, password } = parseResult.data;
+      const user = await storage.getUserByUsername(username);
+
+      if (!user || !verifyPassword(password, user.password)) {
+        return res.status(401).json({ error: "Invalid username or password" });
+      }
+
+      if (!user.isActive) {
+        return res.status(401).json({ error: "Account is disabled" });
+      }
+
+      req.session.userId = user.id;
+      await storage.updateUser(user.id, { lastLoginAt: new Date() });
+
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error during login:", error);
+      res.status(500).json({ error: "Login failed" });
+    }
+  });
+
+  app.post("/api/auth/logout", async (req: Request, res: Response) => {
+    req.session.destroy((err) => {
+      if (err) {
+        console.error("Error destroying session:", err);
+        return res.status(500).json({ error: "Logout failed" });
+      }
+      res.clearCookie("connect.sid");
+      res.json({ success: true });
+    });
+  });
+
+  app.get("/api/auth/me", async (req: Request, res: Response) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (!user) {
+        req.session.destroy(() => {});
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error fetching current user:", error);
+      res.status(500).json({ error: "Failed to fetch user" });
+    }
+  });
+
   // Lead Inquiry endpoint - creates organization and contact together
   app.post("/api/leads", async (req: Request, res: Response) => {
     try {
@@ -515,6 +637,7 @@ export async function registerRoutes(
           organizationState: org?.state || null,
           leadStatus: contact.leadStatus || "new",
           leadSource: contact.leadSource,
+          isActive: contact.isActive !== false, // default to true if not set
           createdAt: contact.createdAt,
         };
       });
@@ -641,6 +764,27 @@ export async function registerRoutes(
     }
   });
 
+  // Active/Inactive contacts routes (must be before :id route)
+  app.get("/api/contacts/active", async (req: Request, res: Response) => {
+    try {
+      const contacts = await storage.getActiveContacts();
+      res.json(contacts);
+    } catch (error) {
+      console.error("Error fetching active contacts:", error);
+      res.status(500).json({ error: "Failed to fetch contacts" });
+    }
+  });
+
+  app.get("/api/contacts/inactive", async (req: Request, res: Response) => {
+    try {
+      const contacts = await storage.getInactiveContacts();
+      res.json(contacts);
+    } catch (error) {
+      console.error("Error fetching inactive contacts:", error);
+      res.status(500).json({ error: "Failed to fetch contacts" });
+    }
+  });
+
   app.get("/api/contacts/:id", async (req: Request, res: Response) => {
     try {
       const contact = await storage.getContact(req.params.id);
@@ -688,6 +832,34 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting contact:", error);
       res.status(500).json({ error: "Failed to delete contact" });
+    }
+  });
+
+  // Archive a contact (set isActive to false)
+  app.put("/api/contacts/:id/archive", async (req: Request, res: Response) => {
+    try {
+      const updated = await storage.updateContact(req.params.id, { isActive: false });
+      if (!updated) {
+        return res.status(404).json({ error: "Contact not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Error archiving contact:", error);
+      res.status(500).json({ error: "Failed to archive contact" });
+    }
+  });
+
+  // Restore a contact (set isActive to true)
+  app.put("/api/contacts/:id/restore", async (req: Request, res: Response) => {
+    try {
+      const updated = await storage.updateContact(req.params.id, { isActive: true });
+      if (!updated) {
+        return res.status(404).json({ error: "Contact not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Error restoring contact:", error);
+      res.status(500).json({ error: "Failed to restore contact" });
     }
   });
 
@@ -1083,6 +1255,159 @@ export async function registerRoutes(
     }
   });
 
+  // Communication Templates routes
+  app.get("/api/templates", async (req: Request, res: Response) => {
+    try {
+      const templates = await storage.getCommunicationTemplates();
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching templates:", error);
+      res.status(500).json({ error: "Failed to fetch templates" });
+    }
+  });
+
+  app.get("/api/templates/:id", async (req: Request, res: Response) => {
+    try {
+      const template = await storage.getCommunicationTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      console.error("Error fetching template:", error);
+      res.status(500).json({ error: "Failed to fetch template" });
+    }
+  });
+
+  app.get("/api/templates/category/:category", async (req: Request, res: Response) => {
+    try {
+      const templates = await storage.getCommunicationTemplatesByCategory(req.params.category);
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching templates by category:", error);
+      res.status(500).json({ error: "Failed to fetch templates" });
+    }
+  });
+
+  app.post("/api/templates", async (req: Request, res: Response) => {
+    try {
+      const parseResult = createTemplateSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: "Validation failed", details: parseResult.error.flatten() });
+      }
+      const template = await storage.createCommunicationTemplate(parseResult.data);
+      res.status(201).json(template);
+    } catch (error) {
+      console.error("Error creating template:", error);
+      res.status(500).json({ error: "Failed to create template" });
+    }
+  });
+
+  app.put("/api/templates/:id", async (req: Request, res: Response) => {
+    try {
+      const parseResult = updateTemplateSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: "Validation failed", details: parseResult.error.flatten() });
+      }
+      const updated = await storage.updateCommunicationTemplate(req.params.id, parseResult.data);
+      if (!updated) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating template:", error);
+      res.status(500).json({ error: "Failed to update template" });
+    }
+  });
+
+  app.delete("/api/templates/:id", async (req: Request, res: Response) => {
+    try {
+      const deleted = await storage.deleteCommunicationTemplate(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.json({ success: true, message: "Template deleted" });
+    } catch (error) {
+      console.error("Error deleting template:", error);
+      res.status(500).json({ error: "Failed to delete template" });
+    }
+  });
+
+  // Users routes
+  app.get("/api/users", async (req: Request, res: Response) => {
+    try {
+      // For now, we don't have a getAllUsers method, so we'll use role filter
+      const role = req.query.role as string;
+      if (role) {
+        const users = await storage.getUsersByRole(role);
+        res.json(users);
+      } else {
+        // Get all users by fetching each role
+        const admins = await storage.getUsersByRole('admin');
+        const ops = await storage.getUsersByRole('ops');
+        const drivers = await storage.getUsersByRole('driver');
+        const customers = await storage.getUsersByRole('customer');
+        res.json([...admins, ...ops, ...drivers, ...customers]);
+      }
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  app.get("/api/users/:id", async (req: Request, res: Response) => {
+    try {
+      const user = await storage.getUser(req.params.id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      // Don't return password
+      const { password, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ error: "Failed to fetch user" });
+    }
+  });
+
+  app.post("/api/users", async (req: Request, res: Response) => {
+    try {
+      const parseResult = createUserSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: "Validation failed", details: parseResult.error.flatten() });
+      }
+      // Check if username exists
+      const existing = await storage.getUserByUsername(parseResult.data.username);
+      if (existing) {
+        return res.status(409).json({ error: "Username already exists" });
+      }
+      const user = await storage.createUser(parseResult.data);
+      const { password, ...userWithoutPassword } = user;
+      res.status(201).json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error creating user:", error);
+      res.status(500).json({ error: "Failed to create user" });
+    }
+  });
+
+  app.put("/api/users/:id", async (req: Request, res: Response) => {
+    try {
+      const parseResult = updateUserSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: "Validation failed", details: parseResult.error.flatten() });
+      }
+      const updated = await storage.updateUser(req.params.id, parseResult.data);
+      if (!updated) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      const { password, ...userWithoutPassword } = updated;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ error: "Failed to update user" });
+    }
+  });
+
   // Admin: Seed database with demo data
   app.post("/api/admin/seed", async (req: Request, res: Response) => {
     try {
@@ -1090,6 +1415,7 @@ export async function registerRoutes(
 
       // Clear existing data (in reverse order of dependencies)
       await db.delete(communicationLog);
+      await db.delete(communicationTemplates);
       await db.delete(feedback);
       await db.delete(payments);
       await db.delete(deliveries);
@@ -1099,6 +1425,89 @@ export async function registerRoutes(
       await db.delete(contacts);
       await db.delete(organizations);
       await db.delete(products);
+      await db.delete(users);
+
+      // Seed default users
+      await db.insert(users).values([
+        { username: "admin", email: "admin@pepperonirollers.com", password: hashPassword("admin123"), role: "admin", firstName: "Admin", lastName: "User", isActive: true },
+        { username: "ops", email: "ops@pepperonirollers.com", password: hashPassword("ops123"), role: "ops", firstName: "Operations", lastName: "Manager", isActive: true },
+        { username: "driver", email: "driver@pepperonirollers.com", password: hashPassword("driver123"), role: "driver", firstName: "Delivery", lastName: "Driver", isActive: true },
+        { username: "customer", email: "customer@example.com", password: hashPassword("customer123"), role: "customer", firstName: "Sample", lastName: "Customer", isActive: true },
+      ]);
+
+      // Seed Communication Templates
+      await db.insert(communicationTemplates).values([
+        {
+          name: "Lead Welcome Email",
+          type: "email",
+          subject: "Welcome to Pepperoni Rollers Fundraising!",
+          content: "Dear {{firstName}},\n\nThank you for your interest in Pepperoni Rollers for your fundraising needs! We're excited to help {{organizationName}} reach your goals.\n\nOur delicious pepperoni rolls have helped hundreds of organizations raise funds for their causes. Here's what you can expect:\n\n- Fresh, handmade pepperoni rolls\n- Easy order collection process\n- Reliable delivery to your location\n- Excellent profit margins for your organization\n\nI'll be reaching out soon to discuss your fundraising goals. In the meantime, feel free to reply to this email with any questions.\n\nBest regards,\nPepperoni Rollers Team",
+          description: "Initial welcome email sent to new leads",
+          variables: "{{firstName}}, {{lastName}}, {{organizationName}}",
+          category: "lead_nurture",
+          isActive: true
+        },
+        {
+          name: "Campaign Kickoff Email",
+          type: "email",
+          subject: "Your {{campaignName}} Fundraiser is Ready to Launch!",
+          content: "Dear {{firstName}},\n\nGreat news! Your {{campaignName}} fundraiser is all set and ready to go!\n\nHere are the important dates to remember:\n- Start Date: {{startDate}}\n- End Date: {{endDate}}\n- Order Cutoff: {{cutoffDate}}\n- Expected Delivery: {{deliveryDate}}\n\nNumber of participants: {{participantCount}}\nFundraising goal: ${{goalAmount}}\n\nAttached are the order forms for your participants. Each seller should collect orders and payments, then submit totals to you by the cutoff date.\n\nTips for success:\n1. Distribute order forms at your next meeting\n2. Set individual seller goals\n3. Encourage sellers to share on social media\n4. Follow up mid-campaign to check progress\n\nGood luck with your fundraiser!\n\nPepperoni Rollers Team",
+          description: "Sent when a campaign is activated",
+          variables: "{{firstName}}, {{campaignName}}, {{startDate}}, {{endDate}}, {{cutoffDate}}, {{deliveryDate}}, {{participantCount}}, {{goalAmount}}",
+          category: "campaign_kickoff",
+          isActive: true
+        },
+        {
+          name: "Order Confirmation Email",
+          type: "email",
+          subject: "Order Confirmed - {{orderNumber}}",
+          content: "Dear {{firstName}},\n\nThank you for your order! Here are your order details:\n\nOrder Number: {{orderNumber}}\nOrganization: {{organizationName}}\nOrder Total: ${{orderTotal}}\n\nYour order has been received and will be processed shortly. You will receive another email when your order enters production.\n\nIf you have any questions about your order, please don't hesitate to contact us.\n\nThank you for choosing Pepperoni Rollers!\n\nBest regards,\nPepperoni Rollers Team",
+          description: "Confirmation email sent after order submission",
+          variables: "{{firstName}}, {{orderNumber}}, {{organizationName}}, {{orderTotal}}",
+          category: "order_confirmation",
+          isActive: true
+        },
+        {
+          name: "Delivery Notification Email",
+          type: "email",
+          subject: "Your Pepperoni Rolls Are On The Way!",
+          content: "Dear {{firstName}},\n\nExciting news! Your pepperoni roll order is scheduled for delivery.\n\nDelivery Details:\n- Date: {{deliveryDate}}\n- Time Window: {{timeWindow}}\n- Address: {{deliveryAddress}}\n- Driver: {{driverName}}\n\nPlease ensure someone is available to receive the delivery during this time. The driver will call 30 minutes before arrival.\n\nIf you need to reschedule, please contact us at least 24 hours in advance.\n\nWe hope you enjoy your pepperoni rolls!\n\nPepperoni Rollers Team",
+          description: "Sent when delivery is scheduled",
+          variables: "{{firstName}}, {{deliveryDate}}, {{timeWindow}}, {{deliveryAddress}}, {{driverName}}",
+          category: "delivery_notification",
+          isActive: true
+        },
+        {
+          name: "Feedback Request Email",
+          type: "email",
+          subject: "How Was Your Fundraiser Experience?",
+          content: "Dear {{firstName}},\n\nNow that your {{campaignName}} fundraiser is complete, we'd love to hear about your experience!\n\nYour feedback helps us improve and continue providing excellent service to organizations like {{organizationName}}.\n\nPlease take a moment to share your thoughts:\n- Product quality\n- Delivery experience\n- Overall satisfaction\n\nClick here to leave your feedback: [Feedback Link]\n\nThank you for choosing Pepperoni Rollers for your fundraising needs. We hope to work with you again!\n\nBest regards,\nPepperoni Rollers Team",
+          description: "Sent after campaign completion to request feedback",
+          variables: "{{firstName}}, {{campaignName}}, {{organizationName}}",
+          category: "feedback_request",
+          isActive: true
+        },
+        {
+          name: "Order Reminder SMS",
+          type: "sms",
+          subject: null,
+          content: "Hi {{firstName}}! Reminder: Your {{campaignName}} order deadline is {{cutoffDate}}. Submit your totals soon! - Pepperoni Rollers",
+          description: "SMS reminder before order cutoff",
+          variables: "{{firstName}}, {{campaignName}}, {{cutoffDate}}",
+          category: "campaign_reminder",
+          isActive: true
+        },
+        {
+          name: "Delivery Day SMS",
+          type: "sms",
+          subject: null,
+          content: "Hi {{firstName}}! Your pepperoni roll delivery is today between {{timeWindow}}. Driver will call 30 min before. - Pepperoni Rollers",
+          description: "SMS notification on delivery day",
+          variables: "{{firstName}}, {{timeWindow}}",
+          category: "delivery_notification",
+          isActive: true
+        }
+      ]);
 
       // Seed Products
       const [prod1, prod2, prod3, prod4, prod5] = await db.insert(products).values([
@@ -1120,15 +1529,19 @@ export async function registerRoutes(
         { name: "St. Mary's School", type: "School", address: "700 Church Lane", city: "Star City", state: "WV", zipCode: "26505", phone: "(304) 555-0107", email: "office@stmarysschool.edu" },
       ]).returning();
 
-      // Seed Contacts
+      // Seed Contacts (active)
       const contactData = await db.insert(contacts).values([
-        { organizationId: orgs[5].id, firstName: "Tom", lastName: "Roberts", email: "tom.roberts@riversidesoccer.net", phone: "(304) 555-2106", role: "Coach", isPrimary: true, leadStatus: "new", leadSource: "Web Form", notes: "Interested in spring fundraiser" },
-        { organizationId: orgs[6].id, firstName: "Linda", lastName: "Garcia", email: "linda.garcia@stmarysschool.edu", phone: "(304) 555-2107", role: "Administrator", isPrimary: true, leadStatus: "new", leadSource: "Referral", notes: "Referred by Lincoln Elementary" },
-        { organizationId: orgs[4].id, firstName: "Robert", lastName: "Brown", email: "robert.brown@communitycorps.org", phone: "(304) 555-2105", role: "Director", isPrimary: true, leadStatus: "contacted", leadSource: "Phone", notes: "Called back, interested in fall campaign" },
-        { organizationId: orgs[3].id, firstName: "Emily", lastName: "Davis", email: "emily.davis@westviewband.org", phone: "(304) 555-2104", role: "Parent/Volunteer", isPrimary: true, leadStatus: "qualified", leadSource: "Facebook", notes: "Band trip fundraiser, 60 participants" },
-        { organizationId: orgs[0].id, firstName: "Sarah", lastName: "Johnson", email: "sarah.johnson@lincoln-elem.edu", phone: "(304) 555-2101", role: "Parent/Volunteer", isPrimary: true, leadStatus: "converted", leadSource: "Referral", notes: "Annual spring fundraiser coordinator" },
-        { organizationId: orgs[1].id, firstName: "Michael", lastName: "Williams", email: "michael.williams@firstbaptist.org", phone: "(304) 555-2102", role: "Director", isPrimary: true, leadStatus: "converted", leadSource: "Google Search", notes: "Summer mission trip fundraiser" },
-        { organizationId: orgs[2].id, firstName: "Jennifer", lastName: "Miller", email: "jennifer.miller@mtrlittleleague.com", phone: "(304) 555-2103", role: "Coach", isPrimary: true, leadStatus: "converted", leadSource: "Past Customer", notes: "Repeat customer - 3rd year" },
+        { organizationId: orgs[5].id, firstName: "Tom", lastName: "Roberts", email: "tom.roberts@riversidesoccer.net", phone: "(304) 555-2106", role: "Coach", isPrimary: true, isActive: true, leadStatus: "new", leadSource: "Web Form", notes: "Interested in spring fundraiser" },
+        { organizationId: orgs[6].id, firstName: "Linda", lastName: "Garcia", email: "linda.garcia@stmarysschool.edu", phone: "(304) 555-2107", role: "Administrator", isPrimary: true, isActive: true, leadStatus: "new", leadSource: "Referral", notes: "Referred by Lincoln Elementary" },
+        { organizationId: orgs[4].id, firstName: "Robert", lastName: "Brown", email: "robert.brown@communitycorps.org", phone: "(304) 555-2105", role: "Director", isPrimary: true, isActive: true, leadStatus: "contacted", leadSource: "Phone", notes: "Called back, interested in fall campaign" },
+        { organizationId: orgs[3].id, firstName: "Emily", lastName: "Davis", email: "emily.davis@westviewband.org", phone: "(304) 555-2104", role: "Parent/Volunteer", isPrimary: true, isActive: true, leadStatus: "qualified", leadSource: "Facebook", notes: "Band trip fundraiser, 60 participants" },
+        { organizationId: orgs[0].id, firstName: "Sarah", lastName: "Johnson", email: "sarah.johnson@lincoln-elem.edu", phone: "(304) 555-2101", role: "Parent/Volunteer", isPrimary: true, isActive: true, leadStatus: "converted", leadSource: "Referral", notes: "Annual spring fundraiser coordinator" },
+        { organizationId: orgs[1].id, firstName: "Michael", lastName: "Williams", email: "michael.williams@firstbaptist.org", phone: "(304) 555-2102", role: "Director", isPrimary: true, isActive: true, leadStatus: "converted", leadSource: "Google Search", notes: "Summer mission trip fundraiser" },
+        { organizationId: orgs[2].id, firstName: "Jennifer", lastName: "Miller", email: "jennifer.miller@mtrlittleleague.com", phone: "(304) 555-2103", role: "Coach", isPrimary: true, isActive: true, leadStatus: "converted", leadSource: "Past Customer", notes: "Repeat customer - 3rd year" },
+        // Inactive/past contacts
+        { organizationId: orgs[0].id, firstName: "Martha", lastName: "Thompson", email: "martha.t@gmail.com", phone: "(304) 555-3001", role: "Former PTA President", isPrimary: false, isActive: false, leadStatus: "converted", leadSource: "Past Customer", notes: "Previous coordinator 2023-2024, moved to different school district" },
+        { organizationId: orgs[2].id, firstName: "David", lastName: "Wilson", email: "dwilson@email.com", phone: "(304) 555-3002", role: "Assistant Coach", isPrimary: false, isActive: false, leadStatus: "lost", leadSource: "Referral", notes: "No longer with the team, contact declined further fundraisers" },
+        { organizationId: orgs[1].id, firstName: "Patricia", lastName: "Anderson", email: "p.anderson@firstbaptist.org", phone: "(304) 555-3003", role: "Former Youth Director", isPrimary: false, isActive: false, leadStatus: "converted", leadSource: "Phone", notes: "Retired in 2024, excellent past relationship" },
       ]).returning();
 
       // Seed Campaigns

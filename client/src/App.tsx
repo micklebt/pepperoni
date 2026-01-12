@@ -4,17 +4,31 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/contexts/ThemeContext";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
 import NotFound from "@/pages/not-found";
 import About from "@/pages/Home";
 import Forms from "@/pages/Forms";
 import Pipeline from "@/pages/Pipeline";
+import Templates from "@/pages/Templates";
+import Login from "@/pages/Login";
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Pipeline}/>
-      <Route path="/forms" component={Forms}/>
-      <Route path="/about" component={About}/>
+      <Route path="/">
+        <ProtectedRoute><Pipeline /></ProtectedRoute>
+      </Route>
+      <Route path="/login" component={Login}/>
+      <Route path="/forms">
+        <ProtectedRoute><Forms /></ProtectedRoute>
+      </Route>
+      <Route path="/templates">
+        <ProtectedRoute><Templates /></ProtectedRoute>
+      </Route>
+      <Route path="/about">
+        <ProtectedRoute><About /></ProtectedRoute>
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );
@@ -24,10 +38,12 @@ function App() {
   return (
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
+        <AuthProvider>
+          <TooltipProvider>
+            <Toaster />
+            <Router />
+          </TooltipProvider>
+        </AuthProvider>
       </QueryClientProvider>
     </ThemeProvider>
   );

@@ -52,8 +52,13 @@ import {
   ArrowUp,
   ArrowDown,
   Filter,
-  MessageSquare
+  MessageSquare,
+  Archive,
+  ArchiveRestore,
+  History
 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { EntityDetailDrawer } from "@/components/pipeline/EntityDetailDrawer";
 import { EntityContextMenu } from "@/components/pipeline/EntityContextMenu";
 import { EntityFormDialog } from "@/components/pipeline/EntityFormDialog";
@@ -85,6 +90,7 @@ interface LeadPipelineItem {
   organizationState: string | null;
   leadStatus: string;
   leadSource: string | null;
+  isActive: boolean;
   createdAt: string;
 }
 
@@ -180,15 +186,18 @@ interface LeadCardProps {
   onDelete: () => void;
   onStatusAdvance: (newStatus: string) => void;
   onSendMessage: () => void;
+  onArchive?: () => void;
+  onRestore?: () => void;
 }
 
 const leadStatusOrder = ["new", "contacted", "qualified", "converted"];
 
-function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance, onSendMessage }: LeadCardProps) {
+function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance, onSendMessage, onArchive, onRestore }: LeadCardProps) {
   const currentIndex = leadStatusOrder.indexOf(lead.leadStatus);
   const nextStatus = currentIndex >= 0 && currentIndex < leadStatusOrder.length - 1 
     ? leadStatusOrder[currentIndex + 1] 
     : null;
+  const isInactive = lead.isActive === false;
 
   const handleAdvance = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -201,21 +210,30 @@ function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance, onSe
     <EntityContextMenu
       entityType="lead"
       entityId={lead.id}
-      entityData={{ leadStatus: lead.leadStatus }}
+      entityData={{ leadStatus: lead.leadStatus, isActive: lead.isActive }}
       onViewDetails={onViewDetails}
       onEdit={onEdit}
       onDelete={onDelete}
       onSendMessage={onSendMessage}
+      onArchive={onArchive}
+      onRestore={onRestore}
     >
       <Card 
-        className="hover-elevate cursor-pointer" 
+        className={`hover-elevate cursor-pointer ${isInactive ? 'opacity-60 bg-muted/30' : ''}`}
         data-testid={`lead-card-${lead.id}`}
         onClick={onViewDetails}
       >
         <CardContent className="p-4 space-y-3">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
-              <h3 className="font-semibold text-base text-foreground truncate">{lead.organizationName}</h3>
+              <div className="flex items-center gap-2">
+                <h3 className={`font-semibold text-base truncate ${isInactive ? 'text-muted-foreground' : 'text-foreground'}`}>{lead.organizationName}</h3>
+                {isInactive && (
+                  <Badge variant="outline" className="text-xs shrink-0 bg-muted text-muted-foreground">
+                    Inactive
+                  </Badge>
+                )}
+              </div>
               {(lead.organizationCity || lead.organizationState) && (
                 <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
                   <MapPin className="w-3 h-3" />
@@ -232,7 +250,7 @@ function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance, onSe
           </div>
           
           <div className="pt-1 border-t">
-            <p className="text-sm font-medium text-foreground">{lead.firstName} {lead.lastName}</p>
+            <p className={`text-sm font-medium ${isInactive ? 'text-muted-foreground' : 'text-foreground'}`}>{lead.firstName} {lead.lastName}</p>
             <div className="space-y-1 text-xs text-muted-foreground mt-1">
               <div className="flex items-center gap-1">
                 <Mail className="w-3 h-3" />
@@ -263,7 +281,7 @@ function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance, onSe
           
           <div className="flex items-center justify-between pt-2">
             <span className="text-xs text-muted-foreground">{lead.organizationType}</span>
-            {nextStatus && (
+            {nextStatus && !isInactive && (
               <Button 
                 size="sm" 
                 variant="outline" 
@@ -441,6 +459,7 @@ export default function Pipeline() {
     search: "",
     status: "all",
     organizationType: "all",
+    includeInactive: false,
   });
   const [campaignFilters, setCampaignFilters] = useState({
     search: "",
@@ -520,6 +539,36 @@ export default function Pipeline() {
     onError: () => {
       toast({ title: "Error", description: "Failed to update status.", variant: "destructive" });
       setStatusChangeState(s => ({ ...s, open: false }));
+    },
+  });
+
+  const archiveContactMutation = useMutation({
+    mutationFn: async (contactId: string) => {
+      const response = await apiRequest("PUT", `/api/contacts/${contactId}/archive`, {});
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Contact archived", description: "Contact has been archived." });
+      queryClient.invalidateQueries({ queryKey: ["/api/pipeline/leads"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/pipeline/metrics"] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to archive contact.", variant: "destructive" });
+    },
+  });
+
+  const restoreContactMutation = useMutation({
+    mutationFn: async (contactId: string) => {
+      const response = await apiRequest("PUT", `/api/contacts/${contactId}/restore`, {});
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Contact restored", description: "Contact has been restored." });
+      queryClient.invalidateQueries({ queryKey: ["/api/pipeline/leads"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/pipeline/metrics"] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to restore contact.", variant: "destructive" });
     },
   });
 
@@ -603,7 +652,8 @@ export default function Pipeline() {
         lead.email.toLowerCase().includes(leadFilters.search.toLowerCase());
       const matchesStatus = leadFilters.status === "all" || lead.leadStatus === leadFilters.status;
       const matchesType = leadFilters.organizationType === "all" || lead.organizationType === leadFilters.organizationType;
-      return matchesSearch && matchesStatus && matchesType;
+      const matchesActive = leadFilters.includeInactive || lead.isActive !== false;
+      return matchesSearch && matchesStatus && matchesType && matchesActive;
     });
 
     // Apply sorting
@@ -867,6 +917,20 @@ export default function Pipeline() {
                       ))}
                     </SelectContent>
                   </Select>
+                  <div className="flex items-center gap-2 ml-2">
+                    <Switch
+                      id="include-inactive"
+                      checked={leadFilters.includeInactive}
+                      onCheckedChange={(checked) => setLeadFilters(f => ({ ...f, includeInactive: checked }))}
+                      data-testid="switch-include-inactive"
+                    />
+                    <Label 
+                      htmlFor="include-inactive" 
+                      className="text-sm text-muted-foreground cursor-pointer whitespace-nowrap"
+                    >
+                      Include Inactive
+                    </Label>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-muted-foreground">{filteredLeads.length} leads</span>
@@ -922,6 +986,8 @@ export default function Pipeline() {
                               onDelete={() => openLeadDelete(lead)}
                               onStatusAdvance={(newStatus) => requestLeadStatusChange(lead, newStatus)}
                               onSendMessage={() => setComposerState({ open: true, contactId: lead.id, organizationId: null, campaignId: null })}
+                              onArchive={() => archiveContactMutation.mutate(lead.id)}
+                              onRestore={() => restoreContactMutation.mutate(lead.id)}
                             />
                           ))}
                           {statusLeads.length === 0 && (
@@ -1041,17 +1107,25 @@ export default function Pipeline() {
                           const nextStatus = currentIndex >= 0 && currentIndex < leadStatusOrder.length - 1 
                             ? leadStatusOrder[currentIndex + 1] 
                             : null;
+                          const isInactive = lead.isActive === false;
                           return (
                             <TableRow 
                               key={lead.id} 
-                              className="cursor-pointer hover:bg-muted/50"
+                              className={`cursor-pointer hover:bg-muted/50 ${isInactive ? 'opacity-60 bg-muted/20' : ''}`}
                               onClick={() => openLeadDetails(lead.id)}
                               data-testid={`lead-row-${lead.id}`}
                             >
                               <TableCell>
-                                <div>
-                                  <p className="font-medium">{lead.organizationName}</p>
-                                  <p className="text-xs text-muted-foreground">{lead.organizationType}</p>
+                                <div className="flex items-center gap-2">
+                                  <div>
+                                    <p className={`font-medium ${isInactive ? 'text-muted-foreground' : ''}`}>{lead.organizationName}</p>
+                                    <p className="text-xs text-muted-foreground">{lead.organizationType}</p>
+                                  </div>
+                                  {isInactive && (
+                                    <Badge variant="outline" className="text-xs bg-muted text-muted-foreground">
+                                      Inactive
+                                    </Badge>
+                                  )}
                                 </div>
                               </TableCell>
                               <TableCell>
@@ -1061,7 +1135,7 @@ export default function Pipeline() {
                               </TableCell>
                               <TableCell onClick={(e) => e.stopPropagation()}>
                                 <div>
-                                  <p className="font-medium">{lead.firstName} {lead.lastName}</p>
+                                  <p className={`font-medium ${isInactive ? 'text-muted-foreground' : ''}`}>{lead.firstName} {lead.lastName}</p>
                                   <a 
                                     href={`mailto:${lead.email}`}
                                     className="text-xs text-primary hover:underline"
@@ -1095,7 +1169,7 @@ export default function Pipeline() {
                               </TableCell>
                               <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                                 <div className="flex justify-end gap-1">
-                                  {nextStatus && (
+                                  {nextStatus && !isInactive && (
                                     <Button
                                       size="sm"
                                       variant="outline"

@@ -1,6 +1,7 @@
 import { 
   users, organizations, contacts, products, campaigns, 
   orders, orderLineItems, payments, deliveries, feedback, communicationLog,
+  communicationTemplates,
   type User, type InsertUser,
   type Organization, type InsertOrganization,
   type Contact, type InsertContact,
@@ -11,10 +12,11 @@ import {
   type Payment, type InsertPayment,
   type Delivery, type InsertDelivery,
   type Feedback, type InsertFeedback,
-  type CommunicationLog, type InsertCommunicationLog
+  type CommunicationLog, type InsertCommunicationLog,
+  type CommunicationTemplate, type InsertCommunicationTemplate
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -94,6 +96,22 @@ export interface IStorage {
   getCommunicationsByCampaign(campaignId: string): Promise<CommunicationLog[]>;
   createCommunicationLog(log: InsertCommunicationLog): Promise<CommunicationLog>;
   deleteCommunication(id: string): Promise<boolean>;
+  
+  // Communication Templates
+  getCommunicationTemplates(): Promise<CommunicationTemplate[]>;
+  getCommunicationTemplate(id: string): Promise<CommunicationTemplate | undefined>;
+  getCommunicationTemplatesByCategory(category: string): Promise<CommunicationTemplate[]>;
+  createCommunicationTemplate(template: InsertCommunicationTemplate): Promise<CommunicationTemplate>;
+  updateCommunicationTemplate(id: string, template: Partial<InsertCommunicationTemplate>): Promise<CommunicationTemplate | undefined>;
+  deleteCommunicationTemplate(id: string): Promise<boolean>;
+  
+  // Contacts with active filter
+  getActiveContacts(): Promise<Contact[]>;
+  getInactiveContacts(): Promise<Contact[]>;
+  
+  // Users with role filter
+  getUsersByRole(role: string): Promise<User[]>;
+  updateUser(id: string, user: Partial<InsertUser> & { lastLoginAt?: Date }): Promise<User | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -135,7 +153,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteOrganization(id: string): Promise<boolean> {
     const result = await db.delete(organizations).where(eq(organizations.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Contacts
@@ -164,7 +182,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteContact(id: string): Promise<boolean> {
     const result = await db.delete(contacts).where(eq(contacts.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Products
@@ -189,7 +207,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteProduct(id: string): Promise<boolean> {
     const result = await db.delete(products).where(eq(products.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Campaigns
@@ -222,7 +240,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCampaign(id: string): Promise<boolean> {
     const result = await db.delete(campaigns).where(eq(campaigns.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Orders
@@ -251,7 +269,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteOrder(id: string): Promise<boolean> {
     const result = await db.delete(orders).where(eq(orders.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Order Line Items
@@ -266,7 +284,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteOrderLineItem(id: string): Promise<boolean> {
     const result = await db.delete(orderLineItems).where(eq(orderLineItems.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Payments
@@ -281,7 +299,7 @@ export class DatabaseStorage implements IStorage {
 
   async deletePayment(id: string): Promise<boolean> {
     const result = await db.delete(payments).where(eq(payments.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Deliveries
@@ -311,7 +329,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteDelivery(id: string): Promise<boolean> {
     const result = await db.delete(deliveries).where(eq(deliveries.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Feedback
@@ -340,7 +358,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteFeedback(id: string): Promise<boolean> {
     const result = await db.delete(feedback).where(eq(feedback.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Communication Log
@@ -368,7 +386,55 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCommunication(id: string): Promise<boolean> {
     const result = await db.delete(communicationLog).where(eq(communicationLog.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  // Communication Templates
+  async getCommunicationTemplates(): Promise<CommunicationTemplate[]> {
+    return db.select().from(communicationTemplates).orderBy(communicationTemplates.name);
+  }
+
+  async getCommunicationTemplate(id: string): Promise<CommunicationTemplate | undefined> {
+    const [template] = await db.select().from(communicationTemplates).where(eq(communicationTemplates.id, id));
+    return template || undefined;
+  }
+
+  async getCommunicationTemplatesByCategory(category: string): Promise<CommunicationTemplate[]> {
+    return db.select().from(communicationTemplates).where(eq(communicationTemplates.category, category));
+  }
+
+  async createCommunicationTemplate(template: InsertCommunicationTemplate): Promise<CommunicationTemplate> {
+    const [created] = await db.insert(communicationTemplates).values(template).returning();
+    return created;
+  }
+
+  async updateCommunicationTemplate(id: string, template: Partial<InsertCommunicationTemplate>): Promise<CommunicationTemplate | undefined> {
+    const [updated] = await db.update(communicationTemplates).set({ ...template, updatedAt: new Date() }).where(eq(communicationTemplates.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteCommunicationTemplate(id: string): Promise<boolean> {
+    const result = await db.delete(communicationTemplates).where(eq(communicationTemplates.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  // Contacts with active filter
+  async getActiveContacts(): Promise<Contact[]> {
+    return db.select().from(contacts).where(eq(contacts.isActive, true)).orderBy(desc(contacts.createdAt));
+  }
+
+  async getInactiveContacts(): Promise<Contact[]> {
+    return db.select().from(contacts).where(eq(contacts.isActive, false)).orderBy(desc(contacts.createdAt));
+  }
+
+  // Users with role filter
+  async getUsersByRole(role: string): Promise<User[]> {
+    return db.select().from(users).where(eq(users.role, role as any)).orderBy(users.username);
+  }
+
+  async updateUser(id: string, user: Partial<InsertUser> & { lastLoginAt?: Date }): Promise<User | undefined> {
+    const [updated] = await db.update(users).set(user).where(eq(users.id, id)).returning();
+    return updated || undefined;
   }
 }
 
