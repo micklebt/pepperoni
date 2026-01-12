@@ -23,9 +23,20 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Mail, MessageSquare, FileText, Send, Eye, Edit3, User, Building2 } from "lucide-react";
-import { communicationTemplates, mergeTemplate, CommunicationTemplate } from "@/lib/communicationTemplates";
+import { mergeTemplate } from "@/lib/communicationTemplates";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+
+interface Template {
+  id: string;
+  name: string;
+  category: string;
+  type: "email" | "sms";
+  subject: string | null;
+  content: string;
+  variables: string[] | null;
+  isActive: boolean;
+}
 
 interface Contact {
   id: string;
@@ -108,6 +119,10 @@ export function CommunicationComposer({
     queryKey: ["/api/campaigns"],
   });
 
+  const { data: templates = [] } = useQuery<Template[]>({
+    queryKey: ["/api/templates"],
+  });
+
   useEffect(() => {
     if (open) {
       setSelectedCampaignId(preselectedCampaignId || "");
@@ -134,8 +149,8 @@ export function CommunicationComposer({
   }, [open, preselectedContactId, preselectedOrganizationId, preselectedCampaignId, campaigns]);
 
   const selectedTemplate = useMemo(() => {
-    return communicationTemplates.find(t => t.id === selectedTemplateId);
-  }, [selectedTemplateId]);
+    return templates.find(t => t.id === selectedTemplateId);
+  }, [templates, selectedTemplateId]);
 
   const selectedContact = useMemo(() => {
     return contacts?.find(c => c.id === selectedContactId);
@@ -199,7 +214,16 @@ export function CommunicationComposer({
 
   const mergedContent = useMemo(() => {
     if (!selectedTemplate) return { subject: "", content: "" };
-    return mergeTemplate(selectedTemplate, mergeData);
+    // Convert database template to the format expected by mergeTemplate
+    const templateForMerge = {
+      id: selectedTemplate.id,
+      name: selectedTemplate.name,
+      type: selectedTemplate.type as "email" | "letter" | "sms",
+      subject: selectedTemplate.subject || "",
+      content: selectedTemplate.content,
+      description: selectedTemplate.category,
+    };
+    return mergeTemplate(templateForMerge, mergeData);
   }, [selectedTemplate, mergeData]);
 
   useEffect(() => {
@@ -295,8 +319,8 @@ export function CommunicationComposer({
                   <SelectValue placeholder="Choose a template..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {communicationTemplates.map((template) => {
-                    const Icon = typeIcons[template.type];
+                  {templates.filter(t => t.isActive).map((template) => {
+                    const Icon = typeIcons[template.type] || Mail;
                     return (
                       <SelectItem key={template.id} value={template.id}>
                         <div className="flex items-center gap-2">
@@ -312,7 +336,7 @@ export function CommunicationComposer({
                 </SelectContent>
               </Select>
               {selectedTemplate && (
-                <p className="text-xs text-muted-foreground">{selectedTemplate.description}</p>
+                <p className="text-xs text-muted-foreground">{selectedTemplate.category.replace(/_/g, ' ')}</p>
               )}
             </div>
 
