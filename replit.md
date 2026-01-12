@@ -42,6 +42,15 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 - Full contact info: name, role, email, phone with clickable links
 
 ### Order Collection Form Enhancements
+- **Campaign Pre-Population**: 
+  - When navigating from Pipeline via "Add Order" context menu, form auto-populates with campaign data
+  - Organization name, contact name, email, phone, and delivery state are pre-filled
+  - Campaign context banner shows current campaign details
+- **Order Editing Capability**:
+  - Existing draft/submitted orders are shown in a panel for the campaign
+  - Click an existing order to load all its details and line items for editing
+  - "Start New Order" button to clear editing mode and begin fresh
+  - Updates stay on form for continued editing; new orders show success screen
 - **State-Based Tax Calculation**:
   - West Virginia (WV): 7.5% tax automatically applied (required)
   - Ohio (OH): 5.75% optional tax with opt-in toggle
@@ -54,6 +63,7 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
   - Shows total amount raised for the organization (40% profit margin)
   - Per-product breakdown of fundraising profit
 - All fees and tax data persisted to database for audit purposes
+- Order line items stored in database with product references
 
 ### Pipeline Dashboard Enhancement
 - Added interactive pipeline dashboard with drill-down capabilities
@@ -79,6 +89,9 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 - `GET /api/contacts/inactive`: Get inactive contacts
 - `PUT /api/contacts/:id/archive`: Archive contact
 - `PUT /api/contacts/:id/restore`: Restore contact
+- `GET /api/campaigns/:id/details`: Get campaign with organization and contact data
+- `GET /api/orders/campaign/:campaignId`: Get orders for a campaign
+- `GET /api/orders/:id/details`: Get order with line items
 - Full CRUD for templates, organizations, contacts, campaigns, orders, deliveries, feedback, communications
 
 ### Card Layout (Updated January 2026)

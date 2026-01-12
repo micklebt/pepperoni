@@ -1694,13 +1694,13 @@ export async function registerRoutes(
         }
       ]);
 
-      // Seed Products
+      // Seed Products with specific IDs that match frontend sampleProducts
       const [prod1, prod2, prod3, prod4, prod5] = await db.insert(products).values([
-        { name: "Classic Pepperoni Roll", description: "Our signature recipe - a perfect blend of pepperoni and cheese", sku: "PPR-001", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
-        { name: "Cheese Lovers Roll", description: "Extra mozzarella for cheese enthusiasts", sku: "PPR-002", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
-        { name: "Spicy Jalapeño Roll", description: "With a jalapeño kick for those who like it hot", sku: "PPR-003", unitPrice: "4.00", fundraiserPrice: "4.00", isActive: true },
-        { name: "Supreme Roll", description: "Loaded with pepperoni, sausage, and extra cheese", sku: "PPR-004", unitPrice: "4.50", fundraiserPrice: "4.50", isActive: true },
-        { name: "Party Pack (12 rolls)", description: "Perfect for gatherings - 12 classic rolls", sku: "PPR-PP12", unitPrice: "36.00", fundraiserPrice: "36.00", isActive: true },
+        { id: "prod-1", name: "Classic Pepperoni Roll", description: "Our signature recipe - a perfect blend of pepperoni and cheese", sku: "PPR-001", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
+        { id: "prod-2", name: "Cheese Lovers Roll", description: "Extra mozzarella for cheese enthusiasts", sku: "PPR-002", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
+        { id: "prod-3", name: "Spicy Jalapeño Roll", description: "With a jalapeño kick for those who like it hot", sku: "PPR-003", unitPrice: "4.00", fundraiserPrice: "4.00", isActive: true },
+        { id: "prod-4", name: "Supreme Roll", description: "Loaded with pepperoni, sausage, and extra cheese", sku: "PPR-004", unitPrice: "4.50", fundraiserPrice: "4.50", isActive: true },
+        { id: "prod-5", name: "Party Pack (12 rolls)", description: "Perfect for gatherings - 12 classic rolls", sku: "PPR-PP12", unitPrice: "36.00", fundraiserPrice: "36.00", isActive: true },
       ]).returning();
 
       // Seed Organizations
