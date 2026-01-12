@@ -1098,6 +1098,15 @@ export async function registerRoutes(
     }
   });
 
+  // Product name lookup for legacy orders with null productName
+  const PRODUCT_NAMES: Record<string, string> = {
+    'prod-1': 'Classic Pepperoni Roll',
+    'prod-2': 'Cheese Lovers Roll',
+    'prod-3': 'Jalapeno Pepperoni Roll',
+    'prod-4': 'Supreme Pizza Roll',
+    'prod-5': 'Family Pack (12 Rolls)',
+  };
+
   // Get order with line items for editing
   app.get("/api/orders/:id/details", async (req: Request, res: Response) => {
     try {
@@ -1108,9 +1117,15 @@ export async function registerRoutes(
       
       const lineItems = await storage.getOrderLineItems(req.params.id);
       
+      // Ensure productName is always populated (handle legacy null values)
+      const lineItemsWithNames = lineItems.map(item => ({
+        ...item,
+        productName: item.productName || PRODUCT_NAMES[item.productId || ''] || 'Unknown Product',
+      }));
+      
       res.json({
         ...order,
-        lineItems,
+        lineItems: lineItemsWithNames,
       });
     } catch (error) {
       console.error("Error fetching order details:", error);
