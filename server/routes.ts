@@ -434,13 +434,24 @@ export async function registerRoutes(
         notes: `Contact: ${data.contactName} (${data.contactEmail}), Org: ${data.organizationName}. ${data.notes || ''}`.trim(),
       });
       
-      // Store line item details in order notes for demo (products table not seeded)
-      // In production, you would create actual line items with foreign keys to products
+      // Create actual line items in the database
+      for (const item of validItems) {
+        await storage.createOrderLineItem({
+          orderId: order.id,
+          productId: item.productId,
+          productName: item.productName,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice.toFixed(2),
+          lineTotal: (item.quantity * item.unitPrice).toFixed(2),
+          participantName: item.participantName || null,
+        });
+      }
+      
+      // Store contact/org info in order notes
       const lineItemNotes = validItems.map(item => 
         `${item.productName} x${item.quantity} @ $${item.unitPrice.toFixed(2)}`
       ).join("; ");
       
-      // Update order notes with line items
       await storage.updateOrder(order.id, {
         notes: `Contact: ${data.contactName} (${data.contactEmail}), Org: ${data.organizationName}. Items: ${lineItemNotes}. ${data.notes || ''}`.trim(),
       });
@@ -1109,27 +1120,103 @@ export async function registerRoutes(
 
   app.put("/api/orders/:id", async (req: Request, res: Response) => {
     try {
-      const parseResult = updateOrderSchema.safeParse(req.body);
+      const orderId = req.params.id;
       
-      if (!parseResult.success) {
-        return res.status(400).json({ 
-          error: "Validation failed", 
-          details: parseResult.error.flatten() 
+      // Check if this is a full order update with items (from order form)
+      if (req.body.items && Array.isArray(req.body.items)) {
+        // Validate using order schema for full updates
+        const parseResult = orderSchema.safeParse(req.body);
+        
+        if (!parseResult.success) {
+          return res.status(400).json({ 
+            error: "Validation failed", 
+            details: parseResult.error.flatten() 
+          });
+        }
+        
+        const data = parseResult.data;
+        
+        // Filter items with quantity > 0
+        const validItems = data.items.filter(item => item.quantity > 0);
+        
+        if (validItems.length === 0) {
+          return res.status(400).json({ error: "At least one item must have quantity > 0" });
+        }
+        
+        // Calculate subtotal
+        const subtotalNum = validItems.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+        
+        // Calculate tax based on state
+        const stateConfig = STATE_TAX_CONFIG[data.deliveryState] || STATE_TAX_CONFIG.OTHER;
+        const shouldApplyTax = stateConfig.required || (data.taxOptIn && !stateConfig.required);
+        const taxRate = shouldApplyTax ? stateConfig.rate : 0;
+        const taxNum = subtotalNum * taxRate;
+        
+        // Calculate fees
+        const tripFeeNum = data.tripFee || 0;
+        const mileageFeeNum = data.mileageFee || 0;
+        const feesTotal = tripFeeNum + mileageFeeNum;
+        
+        // Calculate total
+        const totalNum = subtotalNum + taxNum + feesTotal;
+        
+        // Update order
+        const updated = await storage.updateOrder(orderId, {
+          subtotal: subtotalNum.toFixed(2),
+          tripFee: tripFeeNum.toFixed(2),
+          mileageFee: mileageFeeNum.toFixed(2),
+          taxRate: taxRate.toFixed(4),
+          tax: taxNum.toFixed(2),
+          total: totalNum.toFixed(2),
+          deliveryState: data.deliveryState,
+          taxOptIn: data.taxOptIn,
+          notes: `Contact: ${data.contactName} (${data.contactEmail}), Org: ${data.organizationName}. ${data.notes || ''}`.trim(),
         });
+        
+        if (!updated) {
+          return res.status(404).json({ error: "Order not found" });
+        }
+        
+        // Delete existing line items and recreate
+        await storage.deleteOrderLineItemsByOrder(orderId);
+        
+        for (const item of validItems) {
+          await storage.createOrderLineItem({
+            orderId,
+            productId: item.productId,
+            productName: item.productName,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice.toFixed(2),
+            lineTotal: (item.quantity * item.unitPrice).toFixed(2),
+            participantName: item.participantName || null,
+          });
+        }
+        
+        res.json({ success: true, orderId: updated.id });
+      } else {
+        // Partial update without items (status change, etc.)
+        const parseResult = updateOrderSchema.safeParse(req.body);
+        
+        if (!parseResult.success) {
+          return res.status(400).json({ 
+            error: "Validation failed", 
+            details: parseResult.error.flatten() 
+          });
+        }
+        
+        // Convert date string to Date object if provided
+        const updateData: any = { ...parseResult.data };
+        if (updateData.submittedAt && typeof updateData.submittedAt === 'string') {
+          updateData.submittedAt = new Date(updateData.submittedAt);
+        }
+        
+        const updated = await storage.updateOrder(orderId, updateData);
+        if (!updated) {
+          return res.status(404).json({ error: "Order not found" });
+        }
+        
+        res.json(updated);
       }
-      
-      // Convert date string to Date object if provided
-      const updateData: any = { ...parseResult.data };
-      if (updateData.submittedAt && typeof updateData.submittedAt === 'string') {
-        updateData.submittedAt = new Date(updateData.submittedAt);
-      }
-      
-      const updated = await storage.updateOrder(req.params.id, updateData);
-      if (!updated) {
-        return res.status(404).json({ error: "Order not found" });
-      }
-      
-      res.json(updated);
     } catch (error) {
       console.error("Error updating order:", error);
       res.status(500).json({ error: "Failed to update order" });

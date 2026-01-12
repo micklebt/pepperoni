@@ -67,6 +67,7 @@ export interface IStorage {
   getOrderLineItems(orderId: string): Promise<OrderLineItem[]>;
   createOrderLineItem(item: InsertOrderLineItem): Promise<OrderLineItem>;
   deleteOrderLineItem(id: string): Promise<boolean>;
+  deleteOrderLineItemsByOrder(orderId: string): Promise<boolean>;
   
   // Payments
   getPaymentsByOrder(orderId: string): Promise<Payment[]>;
@@ -285,6 +286,11 @@ export class DatabaseStorage implements IStorage {
   async deleteOrderLineItem(id: string): Promise<boolean> {
     const result = await db.delete(orderLineItems).where(eq(orderLineItems.id, id));
     return (result.rowCount ?? 0) > 0;
+  }
+
+  async deleteOrderLineItemsByOrder(orderId: string): Promise<boolean> {
+    const result = await db.delete(orderLineItems).where(eq(orderLineItems.orderId, orderId));
+    return true; // Return true even if no items deleted (empty order)
   }
 
   // Payments

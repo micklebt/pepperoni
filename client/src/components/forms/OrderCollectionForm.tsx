@@ -217,12 +217,18 @@ export function OrderCollectionForm({ campaignId }: OrderCollectionFormProps) {
         orderDetails.lineItems.map(item => [item.productId, item])
       );
       
+      // Preserve organization/contact info from campaign details if available
+      const orgName = campaignDetails?.organizationName || form.getValues("organizationName") || "";
+      const contactN = campaignDetails?.contactName || form.getValues("contactName") || "";
+      const contactE = campaignDetails?.contactEmail || form.getValues("contactEmail") || "";
+      const contactP = campaignDetails?.contactPhone || form.getValues("contactPhone") || "";
+      
       form.reset({
         campaignId: orderDetails.campaignId || campaignId || "",
-        organizationName: form.getValues("organizationName") || "",
-        contactName: form.getValues("contactName") || "",
-        contactEmail: form.getValues("contactEmail") || "",
-        contactPhone: form.getValues("contactPhone") || "",
+        organizationName: orgName,
+        contactName: contactN,
+        contactEmail: contactE,
+        contactPhone: contactP,
         deliveryState: orderDetails.deliveryState || "WV",
         taxOptIn: orderDetails.taxOptIn || false,
         tripFee: parseFloat(orderDetails.tripFee || "0"),
@@ -245,7 +251,7 @@ export function OrderCollectionForm({ campaignId }: OrderCollectionFormProps) {
         description: `Editing order ${orderDetails.orderNumber || orderDetails.id.slice(0, 8)}`,
       });
     }
-  }, [orderDetails, campaignId, form, toast]);
+  }, [orderDetails, campaignId, campaignDetails, form, toast]);
 
   // Helper to clear editing mode and start fresh
   const handleNewOrder = () => {
@@ -312,26 +318,40 @@ export function OrderCollectionForm({ campaignId }: OrderCollectionFormProps) {
   const totalRaised = watchedItems.reduce((sum, item) => sum + getAmountRaised(item.unitPrice, item.quantity), 0);
 
   const submitMutation = useMutation({
-    mutationFn: async (data: FormData & { orderId?: string }) => {
-      if (data.orderId) {
-        const response = await apiRequest("PUT", `/api/orders/${data.orderId}`, data);
-        return response;
+    mutationFn: async (data: FormData & { isUpdate?: boolean; orderId?: string }) => {
+      const { isUpdate, orderId, ...payload } = data;
+      if (isUpdate && orderId) {
+        const response = await apiRequest("PUT", `/api/orders/${orderId}`, payload);
+        return { ...response, isUpdate: true };
       } else {
-        const response = await apiRequest("POST", "/api/orders", data);
-        return response;
+        const response = await apiRequest("POST", "/api/orders", payload);
+        return { ...response, isUpdate: false };
       }
     },
-    onSuccess: () => {
-      setIsSubmitted(true);
+    onSuccess: (response) => {
       // Invalidate order queries to refresh data
       if (campaignId) {
         queryClient.invalidateQueries({ queryKey: ['/api/orders/campaign', campaignId] });
       }
       queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
-      toast({
-        title: editingOrderId ? "Order Updated!" : "Order Submitted!",
-        description: editingOrderId ? "Your order has been updated." : "Your order has been received.",
-      });
+      if (editingOrderId) {
+        queryClient.invalidateQueries({ queryKey: ['/api/orders', editingOrderId, 'details'] });
+      }
+      
+      if (response.isUpdate) {
+        // For updates, show success toast but stay on form for continued editing
+        toast({
+          title: "Order Updated!",
+          description: "Your order has been saved successfully.",
+        });
+      } else {
+        // For new orders, show success screen
+        setIsSubmitted(true);
+        toast({
+          title: "Order Submitted!",
+          description: "Your order has been received.",
+        });
+      }
     },
     onError: () => {
       toast({
@@ -349,13 +369,9 @@ export function OrderCollectionForm({ campaignId }: OrderCollectionFormProps) {
   };
 
   const onSubmit = (data: FormData) => {
-    const filteredData = {
-      ...data,
-      items: data.items.filter((item) => item.quantity > 0),
-      orderId: editingOrderId || undefined,
-    };
+    const filteredItems = data.items.filter((item) => item.quantity > 0);
     
-    if (filteredData.items.length === 0) {
+    if (filteredItems.length === 0) {
       toast({
         title: "No items selected",
         description: "Please add at least one item to your order.",
@@ -364,7 +380,12 @@ export function OrderCollectionForm({ campaignId }: OrderCollectionFormProps) {
       return;
     }
     
-    submitMutation.mutate(filteredData);
+    submitMutation.mutate({
+      ...data,
+      items: filteredItems,
+      isUpdate: !!editingOrderId,
+      orderId: editingOrderId || undefined,
+    });
   };
 
   if (isSubmitted) {
