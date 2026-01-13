@@ -6,66 +6,186 @@ This document tracks all user-requested changes, improvements, and UI/UX capabil
 
 ## January 2026
 
-### Interactive Pipeline Dashboard Enhancement
-- Added interactive pipeline dashboard with drill-down capabilities
-- Click on lead/campaign cards to open detail drawer with tabbed views (Overview, Orders, Communications)
-- Right-click context menus for quick actions (status changes, edit, delete)
+### Authentication & Security
+
+#### Role-Based Access Control
+- Complete authentication system with login/logout functionality
+- Four user roles: `admin`, `ops`, `driver`, `customer`
+- Session-based authentication with SHA-256 password hashing
+- Role-based route protection via `ProtectedRoute` component
+- Default seeded users: admin/admin123, ops/ops123, driver/driver123, customer/customer123
+
+#### Permissions System
+| Role | Access |
+|------|--------|
+| **Admin** | All routes and features |
+| **Ops** | Pipeline, Templates, Forms, About |
+| **Driver** | Forms (Delivery, Feedback only), About |
+| **Customer** | Forms (Lead Inquiry only), About |
+
+---
+
+### Pipeline Dashboard
+
+#### Interactive Pipeline Dashboard
+- Drill-down capabilities with click-to-open detail drawers
+- Tabbed views in drawers: Overview, Orders, Communications
+- Right-click context menus for quick actions (status changes, edit, delete, archive)
 - Full CRUD operations for all entities through modal dialogs
 
-### Pipeline Card Layout Redesign
+#### Pipeline Card Layout
 - **Row 1**: Organization name as prominent header (bold, larger font)
 - **Row 2**: City and State with location pin icon
 - **Row 3**: Primary contact name (bold) with email and phone
-- Cards now show organization-first layout for easier scanning
+- Cards show organization-first layout for easier scanning
 
-### Quick Status Advancement
+#### Quick Status Advancement
 - "Advance" button on each card for one-click status progression
 - Lead progression: New → Contacted → Qualified → Converted
 - Campaign progression: Pending → Active → Collecting → Submitted → Production → Scheduled → Delivered → Completed
-- Button only appears when next status is available
 
-### Dual View Modes
+#### Dual View Modes
 - Toggle between Card view (kanban-style columns) and Table view
 - View mode selector with grid/list icons in top-right of each tab
-- Shared view mode across Leads and Campaigns tabs
+- Shared view mode preference persists using localStorage
 
-### Advanced Filtering
+#### Advanced Filtering
 - **Leads**: Search box, status filter, organization type filter
 - **Campaigns**: Search box, status filter
 - Real-time count display showing filtered results
 - Filters apply to both card and table views
 
-### Google Maps Integration
+#### Inactive Contacts Management
+- Toggle to show/hide inactive contacts in Pipeline
+- Archive/restore operations via context menu and detail drawer
+- Visual indicators for inactive contacts (strikethrough, muted styling)
+
+#### Campaign History
+- "Previous Campaigns" tab in EntityDetailDrawer
+- Shows past fundraisers for each organization with status and date range
+
+#### Alternate POC Display
+- Organization contacts displayed in detail drawers for both leads and campaigns
+- Shows primary contacts with highlighted styling and alternate contacts
+- Full contact info: name, role, email, phone with clickable links
+
+#### Google Maps Integration
 - Organization addresses linked to Google Maps
 - "View on Google Maps" link in lead and campaign detail drawers
 - Opens address directly in Google Maps (no API key required)
-- Available in Organization section of detail views
 
-### Status Change Confirmation
-- Confirmation dialog before any status change
-- Shows current status and new status with colored badges
-- Visual arrow indicating status transition
-- Cancel or Confirm options to prevent accidental changes
-- Loading state shows "Updating..." during processing
-
-### Clickable Contact Information
-- Phone numbers now use `tel:` protocol (click to call)
-- Email addresses now use `mailto:` protocol (click to compose)
-- Available in:
-  - Lead and Campaign cards
-  - Detail drawer contact sections
-  - Table view contact columns
-- Click events properly isolated (don't trigger card navigation)
-
-### Table Column Sorting
+#### Table Column Sorting
 - Click any column header in table view to sort
 - Visual sort indicators show current sort column and direction
 - **Leads table**: Sort by Organization, Location, Contact, Status, Source
 - **Campaigns table**: Sort by Campaign, Organization, Contact, Status, Progress
-- Toggle between ascending/descending order by clicking the same column
-- Progress column sorts by percentage completion
+- Toggle between ascending/descending order
 
-### Mail Merge Communication Composer
+#### Status Change Confirmation
+- Confirmation dialog before any status change
+- Shows current status and new status with colored badges
+- Visual arrow indicating status transition
+- Cancel or Confirm options to prevent accidental changes
+
+#### Clickable Contact Information
+- Phone numbers use `tel:` protocol (click to call)
+- Email addresses use `mailto:` protocol (click to compose)
+- Available in cards, detail drawers, and table views
+
+---
+
+### Forms
+
+#### Lead Inquiry Form
+- Multi-step wizard for new fundraiser inquiries
+- Progress tracking through form steps
+- Organization and contact information collection
+- Fundraising goals and participant count
+- Preferred start date selection
+- Lead source tracking
+
+#### Order Collection Form
+
+##### Campaign Pre-Population
+- When navigating from Pipeline via "Add Order" context menu, form auto-populates with campaign data
+- Organization name, contact name, email, phone, and delivery state are pre-filled
+- Campaign context banner shows current campaign details
+
+##### Order Editing Capability
+- Existing draft/submitted orders shown in a panel for the campaign
+- Click an existing order to load all its details and line items for editing
+- "Start New Order" button to clear editing mode and begin fresh
+- Updates stay on form for continued editing; new orders show success screen
+
+##### State-Based Tax Calculation
+| State | Tax Rate | Behavior |
+|-------|----------|----------|
+| West Virginia (WV) | 7.5% | Automatically applied (required) |
+| Ohio (OH) | 6.5% | Optional with opt-in toggle (default) |
+| Pennsylvania (PA) | 6% | Optional with opt-in toggle |
+| Other states | 0% | No tax applied |
+
+##### Optional Delivery Fees
+- **Trip Fee - Minimum Order Not Met**: Optional flat fee for delivery trips
+- **Mileage Fee**: Optional fee for delivery mileage
+- Both fees added to order total and persisted to database
+
+##### Amount Raised Breakdown
+- Shows total amount raised for the organization (40% profit margin)
+- Per-product breakdown of fundraising profit
+- Real-time calculation as quantities change
+
+##### Order Lifecycle Management
+- Dropdown action menu on each order with:
+  - Cancel Order (moves to cancelled status)
+  - Archive Order (soft delete, removes from active view)
+  - Restore Order (unarchives cancelled/archived orders)
+  - Delete Order (permanent removal for draft/cancelled orders only)
+- Status-based action availability
+
+#### Delivery Scheduling Form
+- Status tracking with driver assignment
+- Location details and scheduled time windows
+- Driver name and phone fields
+- Delivery confirmation workflow
+
+#### Customer Feedback Form
+- Star ratings (1-5) for overall experience
+- Product quality rating
+- Delivery experience rating
+- Would recommend toggle
+- Comments and issues text fields
+
+---
+
+### Communication System
+
+#### Communication Templates (CRUD)
+- Full template management at `/templates` route
+- Template categories:
+  - lead_nurture
+  - campaign_kickoff
+  - order_confirmation
+  - delivery_notification
+  - feedback_request
+  - campaign_reminder
+- Support for Email and SMS template types
+- 7 default templates seeded in demo data
+
+#### Mail Merge Variables
+| Variable | Description |
+|----------|-------------|
+| `{{firstName}}` | Contact first name |
+| `{{lastName}}` | Contact last name |
+| `{{organizationName}}` | Organization name |
+| `{{campaignName}}` | Campaign name |
+| `{{orderTotal}}` | Order total amount |
+| `{{startDate}}` | Campaign start date |
+| `{{endDate}}` | Campaign end date |
+| `{{deliveryDate}}` | Scheduled delivery date |
+| `{{orderNumber}}` | Order reference number |
+
+#### Mail Merge Communication Composer
 - 5 boilerplate communication templates:
   1. **Welcome & Introduction** - Initial outreach to new leads
   2. **Campaign Kickoff** - Sent when campaign is activated
@@ -74,17 +194,37 @@ This document tracks all user-requested changes, improvements, and UI/UX capabil
   5. **Thank You & Follow-up** - Post-campaign thank you with feedback request
 - Select recipient by Contact or Organization
 - Optionally link to a Campaign for context
-- Mail merge replaces placeholders with actual data (name, organization, dates, etc.)
 - Preview mode shows merged content before sending
 - Edit mode allows customization before sending
 - Enter sender initials to track who sent communication
 - Supports Email, Letter, and SMS formats
-- All communications logged to repository with:
-  - Date and time
-  - Sender initials
-  - Communication type (email/letter/sms)
-  - Template used
-  - Full content
+- All communications logged to repository
+
+#### Gmail Quick Access Panel
+- Quick access to Gmail for sending emails
+- Opens Gmail compose window with pre-filled recipient
+- Available from communication composer and contact details
+
+---
+
+### System & Infrastructure
+
+#### Auto-Seeding
+- Admin user (admin/admin123) auto-created when no users exist
+- Base products (prod-1 through prod-5) ensured on every startup
+- Demo data seeding for development/testing
+
+#### Product Health Check
+- `/api/health/products` endpoint for production debugging
+- Automatically seeds missing products with correct IDs
+- Fixes product ID mismatches between development and production
+
+#### Database Persistence
+- All order data persisted including:
+  - Tax rate and calculated tax amount
+  - Trip fee and mileage fee
+  - Delivery state and tax opt-in preference
+  - Order line items with product references and names
 
 ---
 
@@ -92,28 +232,64 @@ This document tracks all user-requested changes, improvements, and UI/UX capabil
 
 | Component | Purpose |
 |-----------|---------|
+| `AuthContext` | Authentication state provider |
+| `ProtectedRoute` | Route protection by role |
+| `Login` | Login page with branded design |
+| `Templates` | Communication template management page |
 | `EntityDetailDrawer` | Slide-out drawer for viewing entity details with tabbed views |
 | `EntityContextMenu` | Right-click menu with status changes and actions |
 | `EntityFormDialog` | Modal forms for creating/editing contacts, campaigns, organizations |
 | `DeleteConfirmDialog` | Confirmation dialog for delete operations |
 | `StatusChangeConfirmDialog` | Confirmation dialog for status changes |
 | `CommunicationComposer` | Mail merge communication composer with templates |
+| `OrderCollectionForm` | Comprehensive order form with tax and fee calculations |
 
 ---
 
-## API Endpoints Added
+## API Endpoints
 
+### Authentication
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/campaigns` | Create new campaign |
-| GET | `/api/orders/campaign/:campaignId` | Get orders by campaign |
-| Full CRUD | `/api/organizations` | Organization management |
-| Full CRUD | `/api/contacts` | Contact/Lead management |
-| Full CRUD | `/api/campaigns` | Campaign management |
-| Full CRUD | `/api/orders` | Order management |
-| Full CRUD | `/api/deliveries` | Delivery management |
-| Full CRUD | `/api/feedback` | Feedback management |
-| Full CRUD | `/api/communications` | Communication log management |
+| POST | `/api/auth/login` | User authentication |
+| POST | `/api/auth/logout` | Session logout |
+| GET | `/api/auth/me` | Get current user |
+
+### Contacts
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/contacts/active` | Get active contacts |
+| GET | `/api/contacts/inactive` | Get inactive contacts |
+| PUT | `/api/contacts/:id/archive` | Archive contact |
+| PUT | `/api/contacts/:id/restore` | Restore contact |
+
+### Campaigns
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/campaigns/:id/details` | Get campaign with organization and contact data |
+
+### Orders
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/orders/campaign/:campaignId` | Get orders for a campaign |
+| GET | `/api/orders/:id/details` | Get order with line items |
+| PUT | `/api/orders/:id` | Update order (full or partial) |
+| DELETE | `/api/orders/:id` | Delete order (draft/cancelled only) |
+
+### Health & Diagnostics
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/health/products` | Check and seed product data |
+
+### Full CRUD Resources
+- `/api/organizations` - Organization management
+- `/api/contacts` - Contact/Lead management
+- `/api/campaigns` - Campaign management
+- `/api/orders` - Order management
+- `/api/deliveries` - Delivery management
+- `/api/feedback` - Feedback management
+- `/api/communications` - Communication log management
+- `/api/templates` - Communication template management
 
 ---
 
@@ -123,3 +299,4 @@ Mutations invalidate these query keys to refresh the pipeline:
 - `/api/pipeline/metrics`
 - `/api/pipeline/leads`
 - `/api/pipeline/campaigns`
+- `/api/orders/campaign/:campaignId`
