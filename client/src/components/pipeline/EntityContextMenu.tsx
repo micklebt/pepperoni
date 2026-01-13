@@ -13,7 +13,8 @@ import {
 import { 
   Eye, Edit, Trash2, ArrowRight, Phone, Mail, 
   MessageSquare, CheckCircle2, XCircle, AlertCircle,
-  Package, Truck, DollarSign, Plus, Archive, ArchiveRestore
+  Package, Truck, DollarSign, Plus, Archive, ArchiveRestore,
+  Calendar, GitBranch
 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -32,6 +33,8 @@ interface EntityContextMenuProps {
   onRestore?: () => void;
   onAddOrder?: () => void;
   onScheduleDelivery?: () => void;
+  onViewCalendar?: () => void;
+  onViewTimeline?: () => void;
 }
 
 const leadStatuses = [
@@ -85,6 +88,8 @@ export function EntityContextMenu({
   onRestore,
   onAddOrder,
   onScheduleDelivery,
+  onViewCalendar,
+  onViewTimeline,
 }: EntityContextMenuProps) {
   const { toast } = useToast();
 
@@ -246,6 +251,28 @@ export function EntityContextMenu({
             >
               <Truck className="w-4 h-4" />
               Schedule Delivery
+            </ContextMenuItem>
+          </>
+        )}
+
+        {(entityType === "lead" || entityType === "campaign") && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem 
+              className="gap-2" 
+              data-testid="context-view-calendar"
+              onClick={onViewCalendar}
+            >
+              <Calendar className="w-4 h-4" />
+              View Calendar
+            </ContextMenuItem>
+            <ContextMenuItem 
+              className="gap-2" 
+              data-testid="context-view-timeline"
+              onClick={onViewTimeline}
+            >
+              <GitBranch className="w-4 h-4" />
+              View Timeline
             </ContextMenuItem>
           </>
         )}

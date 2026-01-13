@@ -86,8 +86,9 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 ### Pipeline Dashboard Enhancement
 - Added interactive pipeline dashboard with drill-down capabilities
 - Click on lead/campaign cards to open detail drawer with tabbed views (Overview, Orders, Communications)
-- Right-click context menus for quick actions (status changes, edit, delete)
+- Right-click context menus for quick actions (status changes, edit, delete, view calendar, view timeline)
 - Full CRUD operations for all entities through modal dialogs
+- **View Calendar/Timeline**: Context menu options on leads and campaigns to navigate to Schedule page with selected view
 
 ### Key Components
 - `AuthContext`: Authentication state provider

@@ -1,5 +1,6 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useSearch } from "wouter";
 import { format, addDays, addBusinessDays } from "date-fns";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -307,10 +308,26 @@ const MILESTONE_TYPE_LABELS: Record<string, string> = {
 
 export default function Schedule() {
   const { toast } = useToast();
-  const [view, setView] = useState<"calendar" | "kanban" | "timeline">("calendar");
+  const searchString = useSearch();
+  const searchParams = new URLSearchParams(searchString);
+  const urlView = searchParams.get("view");
+  
+  const [view, setView] = useState<"calendar" | "kanban" | "timeline">(() => {
+    if (urlView === "calendar" || urlView === "kanban" || urlView === "timeline") {
+      return urlView;
+    }
+    return "calendar";
+  });
   const [kanbanType, setKanbanType] = useState<"orders" | "deliveries">("deliveries");
   const [activeItem, setActiveItem] = useState<ScheduleOrder | ScheduleDelivery | null>(null);
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
+
+  // Update view when URL changes
+  useEffect(() => {
+    if (urlView === "calendar" || urlView === "kanban" || urlView === "timeline") {
+      setView(urlView);
+    }
+  }, [urlView]);
 
   const { data: scheduleData, isLoading } = useQuery<ScheduleData>({
     queryKey: ["/api/schedule"],

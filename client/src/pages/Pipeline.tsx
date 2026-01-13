@@ -188,11 +188,13 @@ interface LeadCardProps {
   onSendMessage: () => void;
   onArchive?: () => void;
   onRestore?: () => void;
+  onViewCalendar?: () => void;
+  onViewTimeline?: () => void;
 }
 
 const leadStatusOrder = ["new", "contacted", "qualified", "converted"];
 
-function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance, onSendMessage, onArchive, onRestore }: LeadCardProps) {
+function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance, onSendMessage, onArchive, onRestore, onViewCalendar, onViewTimeline }: LeadCardProps) {
   const currentIndex = leadStatusOrder.indexOf(lead.leadStatus);
   const nextStatus = currentIndex >= 0 && currentIndex < leadStatusOrder.length - 1 
     ? leadStatusOrder[currentIndex + 1] 
@@ -217,6 +219,8 @@ function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance, onSe
       onSendMessage={onSendMessage}
       onArchive={onArchive}
       onRestore={onRestore}
+      onViewCalendar={onViewCalendar}
+      onViewTimeline={onViewTimeline}
     >
       <Card 
         className={`hover-elevate cursor-pointer ${isInactive ? 'opacity-60 bg-muted/30' : ''}`}
@@ -309,11 +313,13 @@ interface CampaignCardProps {
   onSendMessage: () => void;
   onAddOrder?: () => void;
   onScheduleDelivery?: () => void;
+  onViewCalendar?: () => void;
+  onViewTimeline?: () => void;
 }
 
 const campaignStatusOrder = ["pending", "active", "collecting", "submitted", "production", "scheduled", "delivered", "completed"];
 
-function CampaignCard({ campaign, onViewDetails, onEdit, onDelete, onStatusAdvance, onSendMessage, onAddOrder, onScheduleDelivery }: CampaignCardProps) {
+function CampaignCard({ campaign, onViewDetails, onEdit, onDelete, onStatusAdvance, onSendMessage, onAddOrder, onScheduleDelivery, onViewCalendar, onViewTimeline }: CampaignCardProps) {
   const goalAmount = parseFloat(campaign.goalAmount || "0");
   const orderTotal = parseFloat(campaign.orderTotal || "0");
   const progress = goalAmount > 0 ? Math.min((orderTotal / goalAmount) * 100, 100) : 0;
@@ -341,6 +347,8 @@ function CampaignCard({ campaign, onViewDetails, onEdit, onDelete, onStatusAdvan
       onSendMessage={onSendMessage}
       onAddOrder={onAddOrder}
       onScheduleDelivery={onScheduleDelivery}
+      onViewCalendar={onViewCalendar}
+      onViewTimeline={onViewTimeline}
     >
       <Card 
         className="hover-elevate cursor-pointer" 
@@ -1026,6 +1034,8 @@ export default function Pipeline() {
                               onSendMessage={() => setComposerState({ open: true, contactId: lead.id, organizationId: null, campaignId: null })}
                               onArchive={() => archiveContactMutation.mutate(lead.id)}
                               onRestore={() => restoreContactMutation.mutate(lead.id)}
+                              onViewCalendar={() => setLocation("/schedule?view=calendar")}
+                              onViewTimeline={() => setLocation("/schedule?view=timeline")}
                             />
                           ))}
                           {statusLeads.length === 0 && (
@@ -1158,6 +1168,8 @@ export default function Pipeline() {
                               onSendMessage={() => setComposerState({ open: true, contactId: lead.id, organizationId: null, campaignId: null })}
                               onArchive={() => archiveContactMutation.mutate(lead.id)}
                               onRestore={() => restoreContactMutation.mutate(lead.id)}
+                              onViewCalendar={() => setLocation("/schedule?view=calendar")}
+                              onViewTimeline={() => setLocation("/schedule?view=timeline")}
                             >
                               <TableRow 
                                 className={`cursor-pointer hover:bg-muted/50 ${isInactive ? 'opacity-60 bg-muted/20' : ''}`}
@@ -1412,6 +1424,8 @@ export default function Pipeline() {
                                 onSendMessage={() => setComposerState({ open: true, contactId: null, organizationId: null, campaignId: campaign.id })}
                                 onAddOrder={() => handleAddOrder(campaign.id)}
                                 onScheduleDelivery={() => handleScheduleDelivery(campaign.id)}
+                                onViewCalendar={() => setLocation("/schedule?view=calendar")}
+                                onViewTimeline={() => setLocation("/schedule?view=timeline")}
                               />
                             ))}
                             {statusCampaigns.length === 0 && (
@@ -1547,6 +1561,8 @@ export default function Pipeline() {
                               onSendMessage={() => setComposerState({ open: true, contactId: null, organizationId: null, campaignId: campaign.id })}
                               onAddOrder={() => handleAddOrder(campaign.id)}
                               onScheduleDelivery={() => handleScheduleDelivery(campaign.id)}
+                              onViewCalendar={() => setLocation("/schedule?view=calendar")}
+                              onViewTimeline={() => setLocation("/schedule?view=timeline")}
                             >
                               <TableRow 
                                 className="cursor-pointer hover:bg-muted/50"
