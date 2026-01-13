@@ -108,6 +108,21 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 - Full CRUD operations for all entities through modal dialogs
 - **View Calendar/Timeline**: Context menu options on leads and campaigns to navigate to Schedule page with selected view
 
+### Application Configuration System
+- **YAML Configuration File**: `server/config/app-config.yaml` stores all dynamic settings
+- **Admin Settings Page**: `/settings` route for managing configuration (admin-only access)
+- **Configuration Sections**:
+  - **Branding**: Company name, tagline, support contact info
+  - **Business Rules**: Profit margins, order limits, payment terms, delivery lead days
+  - **Tax Rules**: State-by-state tax rates with required/optional flags
+  - **Products**: Product catalog with pricing, costs, units per case
+  - **Delivery Fees**: Trip fees, mileage rates, free delivery thresholds
+  - **Communication**: Email/SMS settings, reminder timing
+  - **Workflow**: Status definitions for leads, campaigns, orders, deliveries with colors
+- **Zod Validation**: All configuration validated via `shared/config.ts` schemas
+- **ConfigService**: Caching, loading, and saving with audit trail (updatedBy, lastUpdated)
+- **API Endpoints**: GET/PUT /api/config for full config, GET/PUT /api/config/:section for sections
+
 ### Key Components
 - `AuthContext`: Authentication state provider
 - `ProtectedRoute`: Route protection by role
