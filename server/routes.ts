@@ -2270,16 +2270,26 @@ export async function registerRoutes(
     }
   });
   
-  // Update delivery date (for calendar drag-drop)
+  // Update delivery date and time (for calendar drag-drop)
   app.put("/api/schedule/delivery/:id/reschedule", async (req: Request, res: Response) => {
     try {
-      const { scheduledDate } = req.body;
+      const { scheduledDate, scheduledTimeWindow } = req.body;
       if (!scheduledDate) {
         return res.status(400).json({ error: "scheduledDate is required" });
       }
       
+      const updateData: { scheduledDate: Date; updatedAt: Date; scheduledTimeWindow?: string } = { 
+        scheduledDate: new Date(scheduledDate), 
+        updatedAt: new Date() 
+      };
+      
+      // Also update the time window if provided
+      if (scheduledTimeWindow !== undefined) {
+        updateData.scheduledTimeWindow = scheduledTimeWindow;
+      }
+      
       const updated = await db.update(deliveries)
-        .set({ scheduledDate: new Date(scheduledDate), updatedAt: new Date() })
+        .set(updateData)
         .where(eq(deliveries.id, req.params.id))
         .returning();
         

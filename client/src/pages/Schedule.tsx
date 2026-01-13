@@ -448,8 +448,8 @@ export default function Schedule() {
   const activeTemplate = allTemplates?.find(t => t.isDefault) || allTemplates?.[0];
 
   const rescheduleDeliveryMutation = useMutation({
-    mutationFn: async ({ id, scheduledDate }: { id: string; scheduledDate: string }) => {
-      return apiRequest("PUT", `/api/schedule/delivery/${id}/reschedule`, { scheduledDate });
+    mutationFn: async ({ id, scheduledDate, scheduledTimeWindow }: { id: string; scheduledDate: string; scheduledTimeWindow?: string }) => {
+      return apiRequest("PUT", `/api/schedule/delivery/${id}/reschedule`, { scheduledDate, scheduledTimeWindow });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/schedule"] });
@@ -529,15 +529,26 @@ export default function Schedule() {
   }, [scheduleData]);
 
   const handleEventDrop = (info: any) => {
-    const { event } = info;
+    const { event, view } = info;
     const newDate = event.start;
     const id = event.id.split("-").slice(1).join("-");
     const type = event.id.split("-")[0];
 
     if (type === "delivery") {
+      // Generate time window for week view (time grid)
+      let scheduledTimeWindow: string | undefined;
+      if (view.type === "timeGridWeek") {
+        // Format the time as a window (e.g., "10:00 AM - 11:00 AM")
+        const startTime = format(newDate, "h:mm a");
+        const endDate = new Date(newDate.getTime() + 60 * 60 * 1000); // 1 hour later
+        const endTime = format(endDate, "h:mm a");
+        scheduledTimeWindow = `${startTime} - ${endTime}`;
+      }
+      
       rescheduleDeliveryMutation.mutate({
         id,
         scheduledDate: newDate.toISOString(),
+        scheduledTimeWindow,
       });
     }
   };
