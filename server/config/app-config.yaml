@@ -4,11 +4,11 @@
 # Company branding and contact information
 
 version: 1.0.0
-lastUpdated: 2026-01-13T18:50:54.916Z
+lastUpdated: 2026-01-13T21:23:24.092Z
 updatedBy: admin
 branding:
   companyName: Pepperoni Rollers
-  tagline: Test Tagline Update
+  tagline: Best In New Philadelphia
   supportEmail: support@pepperonirollers.com
   supportPhone: (304) 555-0100
   websiteUrl: https://pepperonirollers.com
@@ -43,7 +43,7 @@ taxes:
 products:
   - id: pepperoni-roll-standard
     name: Pepperoni Roll (Standard)
-    pricePerUnit: 2
+    pricePerUnit: 5
     costPerUnit: 1.2
     unitsPerCase: 12
     description: Classic pepperoni roll with mozzarella cheese
