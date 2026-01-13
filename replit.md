@@ -80,7 +80,14 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 - New `/schedule` route for managing production and delivery timelines
 - **Calendar View**: FullCalendar integration with drag-and-drop date rescheduling
 - **Kanban View**: @dnd-kit powered drag-and-drop status changes across columns
-- **Timeline View**: Waterfall chart visualization of campaign milestones relative to delivery date
+- **Unified Timeline View**: Gantt-style chart showing ALL campaigns simultaneously
+  - Absolute date X-axis spanning entire campaign date range
+  - Campaign rows on Y-axis with organization names and status badges
+  - Colored milestone dots for each milestone type (start, deadline, production, delivery)
+  - Red vertical "Today" line that moves with each passing day
+  - Zoom controls (20-80px per day) for adjusting timeline density
+  - Auto-scrolls to today's position on load
+  - Status legend with color coding
 - Status-based color coding for orders and deliveries
 - Accessible to Admin and Ops roles only
 
