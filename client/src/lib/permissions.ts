@@ -3,6 +3,7 @@ type UserRole = "admin" | "ops" | "driver" | "customer";
 export const routePermissions: Record<string, UserRole[]> = {
   "/": ["admin", "ops"],
   "/pipeline": ["admin", "ops"],
+  "/schedule": ["admin", "ops"],
   "/forms": ["admin", "ops", "driver", "customer"],
   "/templates": ["admin", "ops"],
   "/about": ["admin", "ops", "driver", "customer"],
@@ -18,6 +19,7 @@ export const formTabPermissions: Record<string, UserRole[]> = {
 
 export const navItemPermissions: Record<string, UserRole[]> = {
   "/": ["admin", "ops"],
+  "/schedule": ["admin", "ops"],
   "/forms": ["admin", "ops", "driver", "customer"],
   "/templates": ["admin", "ops"],
   "/about": ["admin", "ops", "driver", "customer"],

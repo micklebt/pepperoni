@@ -1,0 +1,563 @@
+import { useState, useMemo } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { 
+  Calendar as CalendarIcon, 
+  LayoutGrid, 
+  Package, 
+  Truck,
+  Clock,
+  MapPin,
+  User,
+  ChevronLeft,
+  ChevronRight
+} from "lucide-react";
+
+import FullCalendar from "@fullcalendar/react";
+import dayGridPlugin from "@fullcalendar/daygrid";
+import timeGridPlugin from "@fullcalendar/timegrid";
+import interactionPlugin from "@fullcalendar/interaction";
+
+import {
+  DndContext,
+  DragOverlay,
+  closestCorners,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+
+interface ScheduleOrder {
+  id: string;
+  orderNumber: string | null;
+  status: string;
+  subtotal: string | null;
+  total: string | null;
+  submittedAt: Date | null;
+  createdAt: Date | null;
+  campaignId: string | null;
+  campaignName: string | null;
+  organizationId: string | null;
+  organizationName: string | null;
+  expectedDeliveryDate: Date | null;
+}
+
+interface ScheduleDelivery {
+  id: string;
+  orderId: string | null;
+  status: string;
+  scheduledDate: Date | null;
+  scheduledTimeWindow: string | null;
+  deliveryAddress: string | null;
+  deliveryCity: string | null;
+  deliveryState: string | null;
+  driverName: string | null;
+  driverPhone: string | null;
+  actualDeliveryTime: Date | null;
+  signedBy: string | null;
+  notes: string | null;
+  orderNumber: string | null;
+  orderTotal: string | null;
+  campaignName: string | null;
+  organizationName: string | null;
+}
+
+interface ScheduleData {
+  orders: ScheduleOrder[];
+  deliveries: ScheduleDelivery[];
+}
+
+const ORDER_STATUSES = [
+  { value: "submitted", label: "Submitted", color: "bg-blue-500" },
+  { value: "invoiced", label: "Invoiced", color: "bg-purple-500" },
+  { value: "paid", label: "Paid", color: "bg-green-500" },
+  { value: "in_production", label: "In Production", color: "bg-orange-500" },
+  { value: "ready", label: "Ready", color: "bg-cyan-500" },
+  { value: "delivered", label: "Delivered", color: "bg-emerald-500" },
+];
+
+const DELIVERY_STATUSES = [
+  { value: "scheduled", label: "Scheduled", color: "bg-blue-500" },
+  { value: "in_transit", label: "In Transit", color: "bg-orange-500" },
+  { value: "delivered", label: "Delivered", color: "bg-green-500" },
+  { value: "confirmed", label: "Confirmed", color: "bg-emerald-500" },
+  { value: "issue_reported", label: "Issue Reported", color: "bg-red-500" },
+];
+
+function getStatusColor(status: string, type: "order" | "delivery"): string {
+  const statuses = type === "order" ? ORDER_STATUSES : DELIVERY_STATUSES;
+  const found = statuses.find((s) => s.value === status);
+  return found?.color || "bg-gray-500";
+}
+
+function getStatusLabel(status: string, type: "order" | "delivery"): string {
+  const statuses = type === "order" ? ORDER_STATUSES : DELIVERY_STATUSES;
+  const found = statuses.find((s) => s.value === status);
+  return found?.label || status;
+}
+
+function SortableDeliveryCard({ delivery }: { delivery: ScheduleDelivery }) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: delivery.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style} {...attributes} {...listeners}>
+      <Card className="mb-2 cursor-grab active:cursor-grabbing hover-elevate" data-testid={`kanban-card-delivery-${delivery.id}`}>
+        <CardContent className="p-3">
+          <div className="flex items-center justify-between mb-2">
+            <Badge variant="outline" className="text-xs">
+              <Truck className="w-3 h-3 mr-1" />
+              {delivery.orderNumber || "N/A"}
+            </Badge>
+            <span className="text-xs text-muted-foreground">
+              {delivery.orderTotal ? `$${parseFloat(delivery.orderTotal).toFixed(2)}` : ""}
+            </span>
+          </div>
+          <p className="font-medium text-sm">{delivery.organizationName || "Unknown"}</p>
+          <p className="text-xs text-muted-foreground">{delivery.campaignName || ""}</p>
+          {delivery.scheduledDate && (
+            <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
+              <Clock className="w-3 h-3" />
+              {format(new Date(delivery.scheduledDate), "MMM d")}
+              {delivery.scheduledTimeWindow && ` - ${delivery.scheduledTimeWindow}`}
+            </div>
+          )}
+          {delivery.driverName && (
+            <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
+              <User className="w-3 h-3" />
+              {delivery.driverName}
+            </div>
+          )}
+          {delivery.deliveryCity && (
+            <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
+              <MapPin className="w-3 h-3" />
+              {delivery.deliveryCity}, {delivery.deliveryState}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function SortableOrderCard({ order }: { order: ScheduleOrder }) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: order.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style} {...attributes} {...listeners}>
+      <Card className="mb-2 cursor-grab active:cursor-grabbing hover-elevate" data-testid={`kanban-card-order-${order.id}`}>
+        <CardContent className="p-3">
+          <div className="flex items-center justify-between mb-2">
+            <Badge variant="outline" className="text-xs">
+              <Package className="w-3 h-3 mr-1" />
+              {order.orderNumber || "Draft"}
+            </Badge>
+            <span className="text-xs text-muted-foreground">
+              {order.total ? `$${parseFloat(order.total).toFixed(2)}` : ""}
+            </span>
+          </div>
+          <p className="font-medium text-sm">{order.organizationName || "Unknown"}</p>
+          <p className="text-xs text-muted-foreground">{order.campaignName || ""}</p>
+          {order.submittedAt && (
+            <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
+              <Clock className="w-3 h-3" />
+              Submitted: {format(new Date(order.submittedAt), "MMM d")}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function KanbanColumn({
+  title,
+  status,
+  items,
+  type,
+  color,
+}: {
+  title: string;
+  status: string;
+  items: (ScheduleOrder | ScheduleDelivery)[];
+  type: "orders" | "deliveries";
+  color: string;
+}) {
+  return (
+    <div className="flex flex-col min-w-[280px] max-w-[320px]" data-testid={`kanban-column-${status}`}>
+      <div className={`flex items-center gap-2 p-3 rounded-t-lg ${color}`}>
+        <span className="text-white font-medium">{title}</span>
+        <Badge variant="secondary" className="bg-white/20 text-white">
+          {items.length}
+        </Badge>
+      </div>
+      <div className="flex-1 bg-muted/30 rounded-b-lg p-2 min-h-[400px] max-h-[calc(100vh-280px)] overflow-y-auto">
+        <SortableContext
+          items={items.map((item) => item.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          {items.map((item) =>
+            type === "orders" ? (
+              <SortableOrderCard key={item.id} order={item as ScheduleOrder} />
+            ) : (
+              <SortableDeliveryCard key={item.id} delivery={item as ScheduleDelivery} />
+            )
+          )}
+        </SortableContext>
+        {items.length === 0 && (
+          <div className="flex items-center justify-center h-20 text-muted-foreground text-sm">
+            No items
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function Schedule() {
+  const { toast } = useToast();
+  const [view, setView] = useState<"calendar" | "kanban">("calendar");
+  const [kanbanType, setKanbanType] = useState<"orders" | "deliveries">("deliveries");
+  const [activeItem, setActiveItem] = useState<ScheduleOrder | ScheduleDelivery | null>(null);
+
+  const { data: scheduleData, isLoading } = useQuery<ScheduleData>({
+    queryKey: ["/api/schedule"],
+  });
+
+  const rescheduleDeliveryMutation = useMutation({
+    mutationFn: async ({ id, scheduledDate }: { id: string; scheduledDate: string }) => {
+      return apiRequest("PUT", `/api/schedule/delivery/${id}/reschedule`, { scheduledDate });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/schedule"] });
+      toast({ title: "Delivery rescheduled", description: "The delivery date has been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to reschedule delivery.", variant: "destructive" });
+    },
+  });
+
+  const updateOrderStatusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      return apiRequest("PUT", `/api/schedule/order/${id}/status`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/schedule"] });
+      toast({ title: "Order updated", description: "The order status has been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update order status.", variant: "destructive" });
+    },
+  });
+
+  const updateDeliveryStatusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      return apiRequest("PUT", `/api/schedule/delivery/${id}/status`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/schedule"] });
+      toast({ title: "Delivery updated", description: "The delivery status has been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update delivery status.", variant: "destructive" });
+    },
+  });
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const calendarEvents = useMemo(() => {
+    if (!scheduleData) return [];
+    
+    const events: Array<{
+      id: string;
+      title: string;
+      start: Date;
+      end?: Date;
+      backgroundColor: string;
+      borderColor: string;
+      extendedProps: { type: "order" | "delivery"; data: ScheduleOrder | ScheduleDelivery };
+    }> = [];
+
+    scheduleData.deliveries.forEach((delivery) => {
+      if (delivery.scheduledDate) {
+        events.push({
+          id: `delivery-${delivery.id}`,
+          title: `${delivery.organizationName || "Delivery"} - ${delivery.orderNumber || ""}`,
+          start: new Date(delivery.scheduledDate),
+          backgroundColor: getStatusColor(delivery.status, "delivery").replace("bg-", ""),
+          borderColor: getStatusColor(delivery.status, "delivery").replace("bg-", ""),
+          extendedProps: { type: "delivery", data: delivery },
+        });
+      }
+    });
+
+    scheduleData.orders.forEach((order) => {
+      if (order.expectedDeliveryDate) {
+        events.push({
+          id: `order-${order.id}`,
+          title: `${order.organizationName || "Order"} - ${order.orderNumber || "Draft"}`,
+          start: new Date(order.expectedDeliveryDate),
+          backgroundColor: getStatusColor(order.status, "order").replace("bg-", ""),
+          borderColor: getStatusColor(order.status, "order").replace("bg-", ""),
+          extendedProps: { type: "order", data: order },
+        });
+      }
+    });
+
+    return events;
+  }, [scheduleData]);
+
+  const handleEventDrop = (info: any) => {
+    const { event } = info;
+    const newDate = event.start;
+    const id = event.id.split("-").slice(1).join("-");
+    const type = event.id.split("-")[0];
+
+    if (type === "delivery") {
+      rescheduleDeliveryMutation.mutate({
+        id,
+        scheduledDate: newDate.toISOString(),
+      });
+    }
+  };
+
+  const handleDragStart = (event: DragStartEvent) => {
+    const { active } = event;
+    const item = kanbanType === "orders"
+      ? scheduleData?.orders.find((o) => o.id === active.id)
+      : scheduleData?.deliveries.find((d) => d.id === active.id);
+    setActiveItem(item || null);
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    setActiveItem(null);
+
+    if (!over) return;
+
+    const activeId = active.id as string;
+    const overId = over.id as string;
+
+    const statuses = kanbanType === "orders" ? ORDER_STATUSES : DELIVERY_STATUSES;
+    const overStatus = statuses.find((s) => {
+      const items = kanbanType === "orders"
+        ? scheduleData?.orders.filter((o) => o.status === s.value) || []
+        : scheduleData?.deliveries.filter((d) => d.status === s.value) || [];
+      return items.some((item) => item.id === overId) || s.value === overId;
+    });
+
+    if (!overStatus) return;
+
+    const currentItem = kanbanType === "orders"
+      ? scheduleData?.orders.find((o) => o.id === activeId)
+      : scheduleData?.deliveries.find((d) => d.id === activeId);
+
+    if (!currentItem || currentItem.status === overStatus.value) return;
+
+    if (kanbanType === "orders") {
+      updateOrderStatusMutation.mutate({ id: activeId, status: overStatus.value });
+    } else {
+      updateDeliveryStatusMutation.mutate({ id: activeId, status: overStatus.value });
+    }
+  };
+
+  const ordersByStatus = useMemo(() => {
+    if (!scheduleData) return {};
+    const grouped: Record<string, ScheduleOrder[]> = {};
+    ORDER_STATUSES.forEach((s) => {
+      grouped[s.value] = scheduleData.orders.filter((o) => o.status === s.value);
+    });
+    return grouped;
+  }, [scheduleData]);
+
+  const deliveriesByStatus = useMemo(() => {
+    if (!scheduleData) return {};
+    const grouped: Record<string, ScheduleDelivery[]> = {};
+    DELIVERY_STATUSES.forEach((s) => {
+      grouped[s.value] = scheduleData.deliveries.filter((d) => d.status === s.value);
+    });
+    return grouped;
+  }, [scheduleData]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-muted-foreground">Loading schedule...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex items-center justify-between p-4 border-b">
+        <div>
+          <h1 className="text-2xl font-bold">Production & Delivery Schedule</h1>
+          <p className="text-muted-foreground">Manage orders and deliveries</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant={view === "calendar" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setView("calendar")}
+            data-testid="button-view-calendar"
+          >
+            <CalendarIcon className="w-4 h-4 mr-2" />
+            Calendar
+          </Button>
+          <Button
+            variant={view === "kanban" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setView("kanban")}
+            data-testid="button-view-kanban"
+          >
+            <LayoutGrid className="w-4 h-4 mr-2" />
+            Kanban
+          </Button>
+        </div>
+      </div>
+
+      {view === "calendar" ? (
+        <div className="flex-1 p-4 overflow-auto">
+          <Card>
+            <CardContent className="p-4">
+              <FullCalendar
+                plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+                initialView="dayGridMonth"
+                headerToolbar={{
+                  left: "prev,next today",
+                  center: "title",
+                  right: "dayGridMonth,timeGridWeek",
+                }}
+                events={calendarEvents}
+                editable={true}
+                droppable={true}
+                eventDrop={handleEventDrop}
+                height="calc(100vh - 220px)"
+                eventContent={(eventInfo) => (
+                  <div className="p-1 text-xs overflow-hidden">
+                    <div className="font-medium truncate">{eventInfo.event.title}</div>
+                  </div>
+                )}
+              />
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        <div className="flex-1 p-4 overflow-hidden">
+          <Tabs value={kanbanType} onValueChange={(v) => setKanbanType(v as "orders" | "deliveries")} className="h-full flex flex-col">
+            <TabsList className="mb-4">
+              <TabsTrigger value="deliveries" data-testid="tab-deliveries">
+                <Truck className="w-4 h-4 mr-2" />
+                Deliveries
+              </TabsTrigger>
+              <TabsTrigger value="orders" data-testid="tab-orders">
+                <Package className="w-4 h-4 mr-2" />
+                Orders
+              </TabsTrigger>
+            </TabsList>
+
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCorners}
+              onDragStart={handleDragStart}
+              onDragEnd={handleDragEnd}
+            >
+              <TabsContent value="deliveries" className="flex-1 overflow-x-auto">
+                <div className="flex gap-4 pb-4">
+                  {DELIVERY_STATUSES.map((status) => (
+                    <KanbanColumn
+                      key={status.value}
+                      title={status.label}
+                      status={status.value}
+                      items={deliveriesByStatus[status.value] || []}
+                      type="deliveries"
+                      color={status.color}
+                    />
+                  ))}
+                </div>
+              </TabsContent>
+
+              <TabsContent value="orders" className="flex-1 overflow-x-auto">
+                <div className="flex gap-4 pb-4">
+                  {ORDER_STATUSES.map((status) => (
+                    <KanbanColumn
+                      key={status.value}
+                      title={status.label}
+                      status={status.value}
+                      items={ordersByStatus[status.value] || []}
+                      type="orders"
+                      color={status.color}
+                    />
+                  ))}
+                </div>
+              </TabsContent>
+
+              <DragOverlay>
+                {activeItem && (
+                  <Card className="w-[280px] shadow-lg">
+                    <CardContent className="p-3">
+                      <p className="font-medium text-sm">
+                        {"organizationName" in activeItem ? activeItem.organizationName : "Unknown"}
+                      </p>
+                    </CardContent>
+                  </Card>
+                )}
+              </DragOverlay>
+            </DndContext>
+          </Tabs>
+        </div>
+      )}
+    </div>
+  );
+}

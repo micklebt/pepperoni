@@ -12,6 +12,7 @@ import About from "@/pages/Home";
 import Forms from "@/pages/Forms";
 import Pipeline from "@/pages/Pipeline";
 import Templates from "@/pages/Templates";
+import Schedule from "@/pages/Schedule";
 import Login from "@/pages/Login";
 
 function Router() {
@@ -26,6 +27,9 @@ function Router() {
       </Route>
       <Route path="/templates">
         <ProtectedRoute><Templates /></ProtectedRoute>
+      </Route>
+      <Route path="/schedule">
+        <ProtectedRoute><Schedule /></ProtectedRoute>
       </Route>
       <Route path="/about">
         <ProtectedRoute><About /></ProtectedRoute>

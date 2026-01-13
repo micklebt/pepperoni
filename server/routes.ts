@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, and, ne } from "drizzle-orm";
 import { 
   organizations, contacts, products, campaigns, 
   orders, orderLineItems, deliveries, payments, feedback, communicationLog,
@@ -1996,6 +1996,141 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error seeding database:", error);
       res.status(500).json({ error: "Failed to seed database" });
+    }
+  });
+
+  // Schedule API endpoint - returns orders and deliveries for calendar/kanban views
+  app.get("/api/schedule", async (req: Request, res: Response) => {
+    try {
+      // Get all orders with their campaign and organization data
+      const allOrders = await db.select({
+        id: orders.id,
+        orderNumber: orders.orderNumber,
+        status: orders.status,
+        subtotal: orders.subtotal,
+        total: orders.total,
+        submittedAt: orders.submittedAt,
+        createdAt: orders.createdAt,
+        campaignId: orders.campaignId,
+        campaignName: campaigns.name,
+        organizationId: campaigns.organizationId,
+        organizationName: organizations.name,
+        expectedDeliveryDate: campaigns.expectedDeliveryDate,
+      })
+      .from(orders)
+      .leftJoin(campaigns, eq(orders.campaignId, campaigns.id))
+      .leftJoin(organizations, eq(campaigns.organizationId, organizations.id))
+      .where(
+        and(
+          ne(orders.status, 'archived'),
+          ne(orders.status, 'cancelled')
+        )
+      );
+      
+      // Get all deliveries with their order data
+      const allDeliveries = await db.select({
+        id: deliveries.id,
+        orderId: deliveries.orderId,
+        status: deliveries.status,
+        scheduledDate: deliveries.scheduledDate,
+        scheduledTimeWindow: deliveries.scheduledTimeWindow,
+        deliveryAddress: deliveries.deliveryAddress,
+        deliveryCity: deliveries.deliveryCity,
+        deliveryState: deliveries.deliveryState,
+        driverName: deliveries.driverName,
+        driverPhone: deliveries.driverPhone,
+        actualDeliveryTime: deliveries.actualDeliveryTime,
+        signedBy: deliveries.signedBy,
+        notes: deliveries.notes,
+        orderNumber: orders.orderNumber,
+        orderTotal: orders.total,
+        campaignName: campaigns.name,
+        organizationName: organizations.name,
+      })
+      .from(deliveries)
+      .leftJoin(orders, eq(deliveries.orderId, orders.id))
+      .leftJoin(campaigns, eq(orders.campaignId, campaigns.id))
+      .leftJoin(organizations, eq(campaigns.organizationId, organizations.id));
+      
+      res.json({
+        orders: allOrders,
+        deliveries: allDeliveries,
+      });
+    } catch (error) {
+      console.error("Error fetching schedule:", error);
+      res.status(500).json({ error: "Failed to fetch schedule data" });
+    }
+  });
+  
+  // Update delivery date (for calendar drag-drop)
+  app.put("/api/schedule/delivery/:id/reschedule", async (req: Request, res: Response) => {
+    try {
+      const { scheduledDate } = req.body;
+      if (!scheduledDate) {
+        return res.status(400).json({ error: "scheduledDate is required" });
+      }
+      
+      const updated = await db.update(deliveries)
+        .set({ scheduledDate: new Date(scheduledDate), updatedAt: new Date() })
+        .where(eq(deliveries.id, req.params.id))
+        .returning();
+        
+      if (updated.length === 0) {
+        return res.status(404).json({ error: "Delivery not found" });
+      }
+      
+      res.json(updated[0]);
+    } catch (error) {
+      console.error("Error rescheduling delivery:", error);
+      res.status(500).json({ error: "Failed to reschedule delivery" });
+    }
+  });
+  
+  // Update order status (for kanban drag-drop)
+  app.put("/api/schedule/order/:id/status", async (req: Request, res: Response) => {
+    try {
+      const { status } = req.body;
+      if (!status) {
+        return res.status(400).json({ error: "status is required" });
+      }
+      
+      const updated = await db.update(orders)
+        .set({ status, updatedAt: new Date() })
+        .where(eq(orders.id, req.params.id))
+        .returning();
+        
+      if (updated.length === 0) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      res.json(updated[0]);
+    } catch (error) {
+      console.error("Error updating order status:", error);
+      res.status(500).json({ error: "Failed to update order status" });
+    }
+  });
+  
+  // Update delivery status (for kanban drag-drop)
+  app.put("/api/schedule/delivery/:id/status", async (req: Request, res: Response) => {
+    try {
+      const { status } = req.body;
+      if (!status) {
+        return res.status(400).json({ error: "status is required" });
+      }
+      
+      const updated = await db.update(deliveries)
+        .set({ status, updatedAt: new Date() })
+        .where(eq(deliveries.id, req.params.id))
+        .returning();
+        
+      if (updated.length === 0) {
+        return res.status(404).json({ error: "Delivery not found" });
+      }
+      
+      res.json(updated[0]);
+    } catch (error) {
+      console.error("Error updating delivery status:", error);
+      res.status(500).json({ error: "Failed to update delivery status" });
     }
   });
 
