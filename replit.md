@@ -65,6 +65,13 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 - All fees and tax data persisted to database for audit purposes
 - Order line items stored in database with product references
 
+### Production & Delivery Schedule
+- New `/schedule` route for managing production and delivery timelines
+- **Calendar View**: FullCalendar integration with drag-and-drop date rescheduling
+- **Kanban View**: @dnd-kit powered drag-and-drop status changes across columns
+- Status-based color coding for orders and deliveries
+- Accessible to Admin and Ops roles only
+
 ### Pipeline Dashboard Enhancement
 - Added interactive pipeline dashboard with drill-down capabilities
 - Click on lead/campaign cards to open detail drawer with tabbed views (Overview, Orders, Communications)
@@ -92,6 +99,7 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 - `GET /api/campaigns/:id/details`: Get campaign with organization and contact data
 - `GET /api/orders/campaign/:campaignId`: Get orders for a campaign
 - `GET /api/orders/:id/details`: Get order with line items
+- `GET /api/schedule`: Get all orders and deliveries with campaign/organization data for schedule views
 - Full CRUD for templates, organizations, contacts, campaigns, orders, deliveries, feedback, communications
 
 ### Card Layout (Updated January 2026)

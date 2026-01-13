@@ -6,6 +6,30 @@ This document tracks all user-requested changes, improvements, and UI/UX capabil
 
 ## January 2026
 
+### Production & Delivery Schedule
+
+#### Dual View Schedule Management
+- New `/schedule` route for managing production and delivery timelines
+- Toggle between **Calendar** and **Kanban** view modes
+- Accessible to Admin and Ops roles
+
+#### Calendar View
+- FullCalendar integration with drag-and-drop date rescheduling
+- Status-based color coding for visual identification:
+  - **Orders**: Blue (Submitted), Purple (Invoiced), Green (Paid), Orange (In Production), Cyan (Ready), Emerald (Delivered)
+  - **Deliveries**: Blue (Scheduled), Orange (In Transit), Green (Delivered), Emerald (Confirmed), Red (Issue Reported)
+- Day, Week, and Month views available
+- Click events to view order/delivery details
+
+#### Kanban Board
+- Drag-and-drop status changes across columns
+- Separate tabs for Orders and Deliveries
+- Visual feedback with ring highlight on drop targets
+- Real-time status updates with toast notifications
+- Cards display order ID, organization name, campaign, dates, and totals
+
+---
+
 ### Authentication & Security
 
 #### Role-Based Access Control
