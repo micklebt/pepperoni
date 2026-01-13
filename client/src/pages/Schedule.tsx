@@ -9,6 +9,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Separator } from "@/components/ui/separator";
 import { 
   Calendar as CalendarIcon, 
   LayoutGrid, 
@@ -19,7 +27,9 @@ import {
   User,
   ChevronLeft,
   ChevronRight,
-  GitBranch
+  GitBranch,
+  Phone,
+  X
 } from "lucide-react";
 import TimelineChart, { type TimelineMilestone } from "@/components/TimelineChart";
 
@@ -113,7 +123,9 @@ function getStatusBgClass(status: string, type: "order" | "delivery"): string {
 
 function getStatusCssColor(status: string, type: "order" | "delivery"): string {
   const statuses = type === "order" ? ORDER_STATUSES : DELIVERY_STATUSES;
-  const found = statuses.find((s) => s.value === status);
+  // Normalize status to lowercase for case-insensitive matching
+  const normalizedStatus = status?.toLowerCase().replace(/[^a-z_]/g, "_") || "";
+  const found = statuses.find((s) => s.value === normalizedStatus);
   return found?.cssColor || "#6b7280";
 }
 
@@ -344,6 +356,7 @@ export default function Schedule() {
   const [kanbanType, setKanbanType] = useState<"orders" | "deliveries">("deliveries");
   const [activeItem, setActiveItem] = useState<ScheduleOrder | ScheduleDelivery | null>(null);
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
+  const [selectedDelivery, setSelectedDelivery] = useState<ScheduleDelivery | null>(null);
 
   // Update view when URL changes
   useEffect(() => {
@@ -456,6 +469,14 @@ export default function Schedule() {
         id,
         scheduledDate: newDate.toISOString(),
       });
+    }
+  };
+
+  const handleEventClick = (info: any) => {
+    const { event } = info;
+    const eventData = event.extendedProps;
+    if (eventData?.type === "delivery" && eventData?.data) {
+      setSelectedDelivery(eventData.data as ScheduleDelivery);
     }
   };
 
@@ -589,9 +610,10 @@ export default function Schedule() {
                 editable={true}
                 droppable={true}
                 eventDrop={handleEventDrop}
-                height="calc(100vh - 220px)"
+                eventClick={handleEventClick}
+                height="calc(100vh - 260px)"
                 eventContent={(eventInfo) => (
-                  <div className="p-1 text-xs overflow-hidden">
+                  <div className="p-1 text-xs overflow-hidden cursor-pointer">
                     <div className="font-medium truncate">{eventInfo.event.title}</div>
                   </div>
                 )}
@@ -766,6 +788,101 @@ export default function Schedule() {
           </div>
         </div>
       ) : null}
+
+      {/* Delivery Detail Dialog */}
+      <Dialog open={!!selectedDelivery} onOpenChange={(open) => !open && setSelectedDelivery(null)}>
+        <DialogContent className="max-w-md" data-testid="delivery-detail-dialog">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Truck className="w-5 h-5" />
+              Delivery Details
+            </DialogTitle>
+            <DialogDescription>
+              {selectedDelivery?.organizationName || "Organization"}
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedDelivery && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <Badge variant="outline">{selectedDelivery.orderNumber || "N/A"}</Badge>
+                <Badge 
+                  style={{ 
+                    backgroundColor: getStatusCssColor(selectedDelivery.status, "delivery"),
+                    color: "white"
+                  }}
+                >
+                  {getStatusLabel(selectedDelivery.status, "delivery")}
+                </Badge>
+              </div>
+              
+              <Separator />
+              
+              <div className="space-y-3">
+                <div>
+                  <p className="text-sm font-medium">{selectedDelivery.campaignName || "Campaign"}</p>
+                  <p className="text-xs text-muted-foreground">{selectedDelivery.organizationName}</p>
+                </div>
+                
+                {selectedDelivery.scheduledDate && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <CalendarIcon className="w-4 h-4 text-muted-foreground" />
+                    <span>{format(new Date(selectedDelivery.scheduledDate), "EEEE, MMMM d, yyyy")}</span>
+                  </div>
+                )}
+                
+                {selectedDelivery.scheduledTimeWindow && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Clock className="w-4 h-4 text-muted-foreground" />
+                    <span>{selectedDelivery.scheduledTimeWindow}</span>
+                  </div>
+                )}
+                
+                {selectedDelivery.deliveryAddress && (
+                  <div className="flex items-start gap-2 text-sm">
+                    <MapPin className="w-4 h-4 text-muted-foreground mt-0.5" />
+                    <div>
+                      <p>{selectedDelivery.deliveryAddress}</p>
+                      <p className="text-muted-foreground">
+                        {selectedDelivery.deliveryCity}, {selectedDelivery.deliveryState}
+                      </p>
+                    </div>
+                  </div>
+                )}
+                
+                {selectedDelivery.driverName && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <User className="w-4 h-4 text-muted-foreground" />
+                    <span>{selectedDelivery.driverName}</span>
+                    {selectedDelivery.driverPhone && (
+                      <span className="text-muted-foreground">({selectedDelivery.driverPhone})</span>
+                    )}
+                  </div>
+                )}
+                
+                {selectedDelivery.orderTotal && (
+                  <div className="pt-2 border-t">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-muted-foreground">Order Total</span>
+                      <span className="font-medium">${parseFloat(selectedDelivery.orderTotal).toFixed(2)}</span>
+                    </div>
+                  </div>
+                )}
+                
+                {selectedDelivery.actualDeliveryTime && (
+                  <div className="pt-2 border-t">
+                    <p className="text-sm text-muted-foreground">Delivered</p>
+                    <p className="text-sm">{format(new Date(selectedDelivery.actualDeliveryTime), "MMM d, yyyy 'at' h:mm a")}</p>
+                    {selectedDelivery.signedBy && (
+                      <p className="text-xs text-muted-foreground">Signed by: {selectedDelivery.signedBy}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
