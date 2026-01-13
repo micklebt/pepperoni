@@ -123,6 +123,28 @@ function getStatusLabel(status: string, type: "order" | "delivery"): string {
   return found?.label || status;
 }
 
+// Legend component for status colors
+function StatusLegend({ type, compact = false }: { type: "order" | "delivery"; compact?: boolean }) {
+  const statuses = type === "order" ? ORDER_STATUSES : DELIVERY_STATUSES;
+  
+  return (
+    <div className={`flex ${compact ? "flex-wrap gap-2" : "flex-wrap gap-3"}`} data-testid={`legend-${type}`}>
+      <span className="text-xs text-muted-foreground font-medium">Legend:</span>
+      {statuses.map((status) => (
+        <div key={status.value} className="flex items-center gap-1.5">
+          <div
+            className="w-3 h-3 rounded-sm"
+            style={{ backgroundColor: status.cssColor }}
+          />
+          <span className={`${compact ? "text-xs" : "text-xs"} text-muted-foreground`}>
+            {status.label}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SortableDeliveryCard({ delivery }: { delivery: ScheduleDelivery }) {
   const {
     attributes,
@@ -548,7 +570,13 @@ export default function Schedule() {
       {view === "calendar" ? (
         <div className="flex-1 p-4 overflow-auto">
           <Card>
-            <CardContent className="p-4">
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg">Delivery Schedule</CardTitle>
+                <StatusLegend type="delivery" />
+              </div>
+            </CardHeader>
+            <CardContent className="p-4 pt-0">
               <FullCalendar
                 plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
                 initialView="dayGridMonth"
@@ -574,16 +602,19 @@ export default function Schedule() {
       ) : view === "kanban" ? (
         <div className="flex-1 p-4 overflow-hidden">
           <Tabs value={kanbanType} onValueChange={(v) => setKanbanType(v as "orders" | "deliveries")} className="h-full flex flex-col">
-            <TabsList className="mb-4">
-              <TabsTrigger value="deliveries" data-testid="tab-deliveries">
-                <Truck className="w-4 h-4 mr-2" />
-                Deliveries
-              </TabsTrigger>
-              <TabsTrigger value="orders" data-testid="tab-orders">
-                <Package className="w-4 h-4 mr-2" />
-                Orders
-              </TabsTrigger>
-            </TabsList>
+            <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+              <TabsList>
+                <TabsTrigger value="deliveries" data-testid="tab-deliveries">
+                  <Truck className="w-4 h-4 mr-2" />
+                  Deliveries
+                </TabsTrigger>
+                <TabsTrigger value="orders" data-testid="tab-orders">
+                  <Package className="w-4 h-4 mr-2" />
+                  Orders
+                </TabsTrigger>
+              </TabsList>
+              <StatusLegend type={kanbanType === "orders" ? "order" : "delivery"} />
+            </div>
 
             <DndContext
               sensors={sensors}
@@ -637,6 +668,9 @@ export default function Schedule() {
         </div>
       ) : view === "timeline" ? (
         <div className="flex-1 p-4 overflow-auto">
+          <div className="mb-4">
+            <StatusLegend type="delivery" />
+          </div>
           <div className="grid gap-4 md:grid-cols-3">
             <div className="md:col-span-1">
               <Card>
