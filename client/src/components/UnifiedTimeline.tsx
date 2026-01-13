@@ -1,6 +1,6 @@
 import { useMemo, useRef, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { format, differenceInDays, addDays, startOfDay, endOfDay } from "date-fns";
+import { format, differenceInDays, addDays, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, addWeeks, addMonths, addYears, subWeeks, subMonths, subYears } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,12 +9,28 @@ import {
   Calendar, 
   ZoomIn,
   ZoomOut,
+  ChevronLeft,
+  ChevronRight,
+  Info,
 } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 interface TimelineMilestone {
   id: string;
@@ -59,11 +75,17 @@ function getStatusColor(status: string): string {
 
 const DAY_WIDTH_OPTIONS = [20, 30, 40, 60, 80];
 
+type ViewMode = "week" | "month" | "year" | "all";
+
 export function UnifiedTimeline() {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [dayWidth, setDayWidth] = useState(40);
   const [scrollToToday, setScrollToToday] = useState(true);
+  const [viewMode, setViewMode] = useState<ViewMode>("month");
+  const [viewDate, setViewDate] = useState(() => startOfDay(new Date()));
+  const [selectedCampaign, setSelectedCampaign] = useState<TimelineCampaign | null>(null);
+  const [detailSheetOpen, setDetailSheetOpen] = useState(false);
 
   const { data, isLoading, error } = useQuery<TimelineData>({
     queryKey: ["/api/timeline/campaigns"],
@@ -71,8 +93,18 @@ export function UnifiedTimeline() {
 
   const today = useMemo(() => startOfDay(new Date()), []);
 
+  const sortedCampaigns = useMemo(() => {
+    if (!data?.campaigns.length) return [];
+    
+    return [...data.campaigns].sort((a, b) => {
+      const aDeliveryDate = a.deliveryDate ? new Date(a.deliveryDate).getTime() : Infinity;
+      const bDeliveryDate = b.deliveryDate ? new Date(b.deliveryDate).getTime() : Infinity;
+      return aDeliveryDate - bDeliveryDate;
+    });
+  }, [data]);
+
   const { dateRange, campaigns, totalDays } = useMemo(() => {
-    if (!data?.campaigns.length) {
+    if (!sortedCampaigns.length) {
       return { 
         dateRange: { start: today, end: addDays(today, 60) }, 
         campaigns: [],
@@ -80,28 +112,89 @@ export function UnifiedTimeline() {
       };
     }
 
-    let minDate = new Date(today);
-    let maxDate = new Date(today);
+    let minDate: Date;
+    let maxDate: Date;
 
-    data.campaigns.forEach(campaign => {
-      campaign.milestones.forEach(milestone => {
-        const date = new Date(milestone.date);
-        if (date < minDate) minDate = new Date(date);
-        if (date > maxDate) maxDate = new Date(date);
+    if (viewMode === "all") {
+      minDate = new Date(today);
+      maxDate = new Date(today);
+      
+      sortedCampaigns.forEach(campaign => {
+        campaign.milestones.forEach(milestone => {
+          const date = new Date(milestone.date);
+          if (date < minDate) minDate = new Date(date);
+          if (date > maxDate) maxDate = new Date(date);
+        });
       });
-    });
-
-    minDate = addDays(startOfDay(minDate), -7);
-    maxDate = addDays(endOfDay(maxDate), 14);
+      
+      minDate = addDays(startOfDay(minDate), -7);
+      maxDate = addDays(endOfDay(maxDate), 14);
+    } else if (viewMode === "week") {
+      minDate = startOfWeek(viewDate, { weekStartsOn: 0 });
+      maxDate = endOfWeek(viewDate, { weekStartsOn: 0 });
+    } else if (viewMode === "month") {
+      minDate = addDays(startOfMonth(viewDate), -3);
+      maxDate = addDays(endOfMonth(viewDate), 3);
+    } else {
+      minDate = startOfYear(viewDate);
+      maxDate = endOfYear(viewDate);
+    }
 
     const totalDays = differenceInDays(maxDate, minDate) + 1;
 
+    const filteredCampaigns = sortedCampaigns.filter(campaign => {
+      if (viewMode === "all") return true;
+      
+      return campaign.milestones.some(milestone => {
+        const milestoneDate = new Date(milestone.date);
+        return milestoneDate >= minDate && milestoneDate <= maxDate;
+      });
+    });
+
     return {
       dateRange: { start: minDate, end: maxDate },
-      campaigns: data.campaigns,
+      campaigns: filteredCampaigns,
       totalDays,
     };
-  }, [data, today]);
+  }, [sortedCampaigns, today, viewMode, viewDate]);
+
+  const handleNavigatePrev = () => {
+    if (viewMode === "week") {
+      setViewDate(subWeeks(viewDate, 1));
+    } else if (viewMode === "month") {
+      setViewDate(subMonths(viewDate, 1));
+    } else if (viewMode === "year") {
+      setViewDate(subYears(viewDate, 1));
+    }
+    setScrollToToday(false);
+  };
+
+  const handleNavigateNext = () => {
+    if (viewMode === "week") {
+      setViewDate(addWeeks(viewDate, 1));
+    } else if (viewMode === "month") {
+      setViewDate(addMonths(viewDate, 1));
+    } else if (viewMode === "year") {
+      setViewDate(addYears(viewDate, 1));
+    }
+    setScrollToToday(false);
+  };
+
+  const getViewLabel = () => {
+    if (viewMode === "week") {
+      return `Week of ${format(startOfWeek(viewDate, { weekStartsOn: 0 }), "MMM d, yyyy")}`;
+    } else if (viewMode === "month") {
+      return format(viewDate, "MMMM yyyy");
+    } else if (viewMode === "year") {
+      return format(viewDate, "yyyy");
+    }
+    return "All Campaigns";
+  };
+
+  const handleCampaignClick = (campaign: TimelineCampaign) => {
+    setSelectedCampaign(campaign);
+    setDetailSheetOpen(true);
+  };
 
   useEffect(() => {
     if (scrollToToday && scrollRef.current && dateRange.start) {
@@ -228,34 +321,76 @@ export function UnifiedTimeline() {
 
   return (
     <Card data-testid="unified-timeline" className="overflow-hidden">
-      <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-4 border-b">
+      <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-4 border-b flex-wrap">
         <div>
           <CardTitle className="text-lg font-medium">
             All Campaigns Timeline
           </CardTitle>
           <p className="text-sm text-muted-foreground mt-1">
-            {campaigns.length} active campaigns
+            {campaigns.length} campaigns • Sorted by delivery date
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={handleZoomOut}
-            disabled={dayWidth === DAY_WIDTH_OPTIONS[0]}
-            data-testid="button-zoom-out"
-          >
-            <ZoomOut className="w-4 h-4" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={handleZoomIn}
-            disabled={dayWidth === DAY_WIDTH_OPTIONS[DAY_WIDTH_OPTIONS.length - 1]}
-            data-testid="button-zoom-in"
-          >
-            <ZoomIn className="w-4 h-4" />
-          </Button>
+        
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-1 border rounded-md p-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              onClick={handleNavigatePrev}
+              disabled={viewMode === "all"}
+              data-testid="button-nav-prev"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            <span className="text-sm font-medium px-2 min-w-[140px] text-center">
+              {getViewLabel()}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              onClick={handleNavigateNext}
+              disabled={viewMode === "all"}
+              data-testid="button-nav-next"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          </div>
+
+          <Select value={viewMode} onValueChange={(v) => { setViewMode(v as ViewMode); setViewDate(today); }}>
+            <SelectTrigger className="w-[100px]" data-testid="select-view-mode">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="week">Week</SelectItem>
+              <SelectItem value="month">Month</SelectItem>
+              <SelectItem value="year">Year</SelectItem>
+              <SelectItem value="all">All</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <div className="flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handleZoomOut}
+              disabled={dayWidth === DAY_WIDTH_OPTIONS[0]}
+              data-testid="button-zoom-out"
+            >
+              <ZoomOut className="w-4 h-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handleZoomIn}
+              disabled={dayWidth === DAY_WIDTH_OPTIONS[DAY_WIDTH_OPTIONS.length - 1]}
+              data-testid="button-zoom-in"
+            >
+              <ZoomIn className="w-4 h-4" />
+            </Button>
+          </div>
+
           <Button
             variant="outline"
             size="sm"
@@ -284,16 +419,26 @@ export function UnifiedTimeline() {
               {campaigns.map((campaign, index) => (
                 <div
                   key={campaign.id}
-                  className={`flex items-center gap-2 px-3 border-b ${
+                  className={`flex items-center gap-2 px-3 border-b cursor-pointer hover-elevate ${
                     index % 2 === 0 ? "bg-background" : "bg-muted/20"
                   }`}
                   style={{ height: ROW_HEIGHT }}
+                  onClick={() => handleCampaignClick(campaign)}
                   data-testid={`campaign-row-${campaign.id}`}
                 >
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 flex-shrink-0"
+                    onClick={(e) => { e.stopPropagation(); handleCampaignClick(campaign); }}
+                    data-testid={`button-drill-down-${campaign.id}`}
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                  </Button>
                   <div className="flex-1 min-w-0">
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <p className="font-medium text-sm truncate cursor-default">
+                        <p className="font-medium text-sm truncate cursor-pointer">
                           {campaign.organizationName}
                         </p>
                       </TooltipTrigger>
@@ -531,6 +676,87 @@ export function UnifiedTimeline() {
           </div>
         </div>
       </CardContent>
+
+      <Sheet open={detailSheetOpen} onOpenChange={setDetailSheetOpen}>
+        <SheetContent className="w-[400px] sm:w-[540px] overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle className="text-lg">Campaign Details</SheetTitle>
+          </SheetHeader>
+          
+          {selectedCampaign && (
+            <div className="mt-6 space-y-6">
+              <div className="space-y-2">
+                <h3 className="font-semibold text-base">{selectedCampaign.organizationName}</h3>
+                <p className="text-sm text-muted-foreground">{selectedCampaign.name}</p>
+                <Badge
+                  variant="secondary"
+                  style={{ 
+                    backgroundColor: getStatusColor(selectedCampaign.status) + "20",
+                    color: getStatusColor(selectedCampaign.status),
+                  }}
+                >
+                  {selectedCampaign.status}
+                </Badge>
+              </div>
+
+              <div className="space-y-3">
+                <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">Key Dates</h4>
+                <div className="space-y-2">
+                  {selectedCampaign.deliveryDate && (
+                    <div className="flex items-center justify-between py-2 border-b">
+                      <span className="text-sm font-medium">Delivery Date</span>
+                      <span className="text-sm">{format(new Date(selectedCampaign.deliveryDate), "MMM d, yyyy")}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">Milestones</h4>
+                <div className="space-y-2">
+                  {[...selectedCampaign.milestones]
+                    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+                    .map((milestone) => (
+                      <div key={milestone.id} className="flex items-center justify-between py-2 border-b">
+                        <div className="flex items-center gap-2">
+                          <div
+                            className="w-3 h-3 rounded-full"
+                            style={{ backgroundColor: milestone.color }}
+                          />
+                          <span className="text-sm font-medium">{milestone.label}</span>
+                        </div>
+                        <span className="text-sm text-muted-foreground">
+                          {format(new Date(milestone.date), "MMM d, yyyy")}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">Timeline Summary</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="p-3 bg-muted/50 rounded-md">
+                    <p className="text-xs text-muted-foreground">Total Duration</p>
+                    <p className="text-lg font-semibold">
+                      {selectedCampaign.milestones.length > 1
+                        ? `${differenceInDays(
+                            new Date(selectedCampaign.milestones[selectedCampaign.milestones.length - 1].date),
+                            new Date(selectedCampaign.milestones[0].date)
+                          )} days`
+                        : "N/A"}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-muted/50 rounded-md">
+                    <p className="text-xs text-muted-foreground">Milestones</p>
+                    <p className="text-lg font-semibold">{selectedCampaign.milestones.length}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
     </Card>
   );
 }
