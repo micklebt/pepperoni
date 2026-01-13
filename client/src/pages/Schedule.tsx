@@ -47,6 +47,7 @@ import {
   CheckCircle
 } from "lucide-react";
 import TimelineChart, { type TimelineMilestone } from "@/components/TimelineChart";
+import { UnifiedTimeline } from "@/components/UnifiedTimeline";
 
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -772,102 +773,7 @@ export default function Schedule() {
         </div>
       ) : view === "timeline" ? (
         <div className="flex-1 p-4 overflow-auto">
-          <div className="mb-4">
-            <StatusLegend type="delivery" />
-          </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="md:col-span-1">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Campaigns with Delivery Dates</CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <div className="max-h-[calc(100vh-280px)] overflow-y-auto">
-                    {scheduleData?.orders
-                      .filter(order => order.expectedDeliveryDate)
-                      .map((order) => (
-                        <div
-                          key={order.id}
-                          className={`p-3 border-b cursor-pointer hover-elevate transition-colors ${
-                            selectedCampaignId === order.id ? "bg-accent" : ""
-                          }`}
-                          onClick={() => setSelectedCampaignId(order.id)}
-                          data-testid={`timeline-campaign-${order.id}`}
-                        >
-                          <p className="font-medium text-sm">{order.organizationName}</p>
-                          <p className="text-xs text-muted-foreground">{order.campaignName}</p>
-                          <div className="flex items-center gap-2 mt-1">
-                            <Badge variant="outline" className="text-xs">
-                              {order.orderNumber || "Draft"}
-                            </Badge>
-                            <span className="text-xs text-muted-foreground">
-                              {order.expectedDeliveryDate
-                                ? format(new Date(order.expectedDeliveryDate), "MMM d, yyyy")
-                                : "No date"}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    {(!scheduleData?.orders.filter(o => o.expectedDeliveryDate).length) && (
-                      <div className="p-4 text-center text-muted-foreground">
-                        No campaigns with delivery dates
-                      </div>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-            <div className="md:col-span-2">
-              {selectedCampaignId && activeTemplate ? (
-                (() => {
-                  const selectedOrder = scheduleData?.orders.find(o => o.id === selectedCampaignId);
-                  if (!selectedOrder?.expectedDeliveryDate) return null;
-                  
-                  const deliveryDate = new Date(selectedOrder.expectedDeliveryDate);
-                  const milestones: TimelineMilestone[] = activeTemplate.milestones.map((m) => ({
-                    name: m.milestoneType === "custom" 
-                      ? (m.customLabel || "Custom") 
-                      : (MILESTONE_TYPE_LABELS[m.milestoneType] || m.milestoneType),
-                    date: m.useBusinessDays 
-                      ? addBusinessDays(deliveryDate, m.offsetDays)
-                      : addDays(deliveryDate, m.offsetDays),
-                    offsetDays: m.offsetDays,
-                    color: m.color || "#3b82f6",
-                    isRequired: m.isRequired,
-                  }));
-                  
-                  return (
-                    <TimelineChart
-                      deliveryDate={deliveryDate}
-                      milestones={milestones}
-                      title={`${selectedOrder.organizationName} - ${selectedOrder.campaignName || "Campaign"}`}
-                    />
-                  );
-                })()
-              ) : selectedCampaignId && !activeTemplate ? (
-                <Card>
-                  <CardContent className="p-8 text-center">
-                    <GitBranch className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                    <p className="text-muted-foreground">
-                      No default lead time template configured.
-                    </p>
-                    <p className="text-sm text-muted-foreground mt-2">
-                      Go to Templates &gt; Lead Time to create a default template.
-                    </p>
-                  </CardContent>
-                </Card>
-              ) : (
-                <Card>
-                  <CardContent className="p-8 text-center">
-                    <GitBranch className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                    <p className="text-muted-foreground">
-                      Select a campaign to view its timeline
-                    </p>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
-          </div>
+          <UnifiedTimeline />
         </div>
       ) : null}
 
