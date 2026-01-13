@@ -405,6 +405,8 @@ export default function Schedule() {
       extendedProps: { type: "order" | "delivery"; data: ScheduleOrder | ScheduleDelivery };
     }> = [];
 
+    // Only show deliveries on calendar to avoid duplication with orders
+    // Deliveries represent the actual scheduled delivery dates
     scheduleData.deliveries.forEach((delivery) => {
       if (delivery.scheduledDate) {
         events.push({
@@ -414,19 +416,6 @@ export default function Schedule() {
           backgroundColor: getStatusCssColor(delivery.status, "delivery"),
           borderColor: getStatusCssColor(delivery.status, "delivery"),
           extendedProps: { type: "delivery", data: delivery },
-        });
-      }
-    });
-
-    scheduleData.orders.forEach((order) => {
-      if (order.expectedDeliveryDate) {
-        events.push({
-          id: `order-${order.id}`,
-          title: `${order.organizationName || "Order"} - ${order.orderNumber || "Draft"}`,
-          start: new Date(order.expectedDeliveryDate),
-          backgroundColor: getStatusCssColor(order.status, "order"),
-          borderColor: getStatusCssColor(order.status, "order"),
-          extendedProps: { type: "order", data: order },
         });
       }
     });
