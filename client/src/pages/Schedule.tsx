@@ -185,6 +185,7 @@ function SortableDeliveryCard({
   delivery: ScheduleDelivery;
   onContextMenu?: (delivery: ScheduleDelivery, e: React.MouseEvent) => void;
 }) {
+  const [isExpanded, setIsExpanded] = useState(false);
   const {
     attributes,
     listeners,
@@ -200,6 +201,11 @@ function SortableDeliveryCard({
     opacity: isDragging ? 0.5 : 1,
   };
 
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsExpanded(!isExpanded);
+  };
+
   return (
     <div 
       ref={setNodeRef} 
@@ -211,36 +217,50 @@ function SortableDeliveryCard({
         onContextMenu?.(delivery, e);
       }}
     >
-      <Card className="mb-2 cursor-grab active:cursor-grabbing hover-elevate" data-testid={`kanban-card-delivery-${delivery.id}`}>
+      <Card 
+        className="mb-2 cursor-grab active:cursor-grabbing hover-elevate" 
+        data-testid={`kanban-card-delivery-${delivery.id}`}
+        onClick={handleClick}
+      >
         <CardContent className="p-3">
-          <div className="flex items-center justify-between mb-2">
-            <Badge variant="outline" className="text-xs">
-              <Truck className="w-3 h-3 mr-1" />
-              {delivery.orderNumber || "N/A"}
-            </Badge>
-            <span className="text-xs text-muted-foreground">
-              {delivery.orderTotal ? `$${parseFloat(delivery.orderTotal).toFixed(2)}` : ""}
-            </span>
+          {/* Collapsed view: org name + city */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <Truck className="w-3 h-3 flex-shrink-0 text-muted-foreground" />
+              <span className="font-medium text-sm truncate">{delivery.organizationName || "Unknown"}</span>
+            </div>
+            {delivery.deliveryCity && (
+              <span className="text-xs text-muted-foreground flex-shrink-0 ml-2">
+                {delivery.deliveryCity}, {delivery.deliveryState}
+              </span>
+            )}
           </div>
-          <p className="font-medium text-sm">{delivery.organizationName || "Unknown"}</p>
-          <p className="text-xs text-muted-foreground">{delivery.campaignName || ""}</p>
-          {delivery.scheduledDate && (
-            <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
-              <Clock className="w-3 h-3" />
-              {format(new Date(delivery.scheduledDate), "MMM d")}
-              {delivery.scheduledTimeWindow && ` - ${delivery.scheduledTimeWindow}`}
-            </div>
-          )}
-          {delivery.driverName && (
-            <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
-              <User className="w-3 h-3" />
-              {delivery.driverName}
-            </div>
-          )}
-          {delivery.deliveryCity && (
-            <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
-              <MapPin className="w-3 h-3" />
-              {delivery.deliveryCity}, {delivery.deliveryState}
+          
+          {/* Expanded view: full details */}
+          {isExpanded && (
+            <div className="mt-2 pt-2 border-t space-y-1">
+              <div className="flex items-center justify-between">
+                <Badge variant="outline" className="text-xs">
+                  {delivery.orderNumber || "N/A"}
+                </Badge>
+                <span className="text-xs text-muted-foreground">
+                  {delivery.orderTotal ? `$${parseFloat(delivery.orderTotal).toFixed(2)}` : ""}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">{delivery.campaignName || ""}</p>
+              {delivery.scheduledDate && (
+                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Clock className="w-3 h-3" />
+                  {format(new Date(delivery.scheduledDate), "MMM d")}
+                  {delivery.scheduledTimeWindow && ` - ${delivery.scheduledTimeWindow}`}
+                </div>
+              )}
+              {delivery.driverName && (
+                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <User className="w-3 h-3" />
+                  {delivery.driverName}
+                </div>
+              )}
             </div>
           )}
         </CardContent>
@@ -256,6 +276,7 @@ function SortableOrderCard({
   order: ScheduleOrder;
   onContextMenu?: (order: ScheduleOrder, e: React.MouseEvent) => void;
 }) {
+  const [isExpanded, setIsExpanded] = useState(false);
   const {
     attributes,
     listeners,
@@ -271,6 +292,14 @@ function SortableOrderCard({
     opacity: isDragging ? 0.5 : 1,
   };
 
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsExpanded(!isExpanded);
+  };
+
+  // Extract city from campaign or use a placeholder
+  const cityDisplay = order.organizationName ? order.organizationName.split(" ").slice(-1)[0] : "";
+
   return (
     <div 
       ref={setNodeRef} 
@@ -282,23 +311,44 @@ function SortableOrderCard({
         onContextMenu?.(order, e);
       }}
     >
-      <Card className="mb-2 cursor-grab active:cursor-grabbing hover-elevate" data-testid={`kanban-card-order-${order.id}`}>
+      <Card 
+        className="mb-2 cursor-grab active:cursor-grabbing hover-elevate" 
+        data-testid={`kanban-card-order-${order.id}`}
+        onClick={handleClick}
+      >
         <CardContent className="p-3">
-          <div className="flex items-center justify-between mb-2">
-            <Badge variant="outline" className="text-xs">
-              <Package className="w-3 h-3 mr-1" />
+          {/* Collapsed view: org name + order number */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <Package className="w-3 h-3 flex-shrink-0 text-muted-foreground" />
+              <span className="font-medium text-sm truncate">{order.organizationName || "Unknown"}</span>
+            </div>
+            <Badge variant="outline" className="text-xs flex-shrink-0 ml-2">
               {order.orderNumber || "Draft"}
             </Badge>
-            <span className="text-xs text-muted-foreground">
-              {order.total ? `$${parseFloat(order.total).toFixed(2)}` : ""}
-            </span>
           </div>
-          <p className="font-medium text-sm">{order.organizationName || "Unknown"}</p>
-          <p className="text-xs text-muted-foreground">{order.campaignName || ""}</p>
-          {order.submittedAt && (
-            <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
-              <Clock className="w-3 h-3" />
-              Submitted: {format(new Date(order.submittedAt), "MMM d")}
+          
+          {/* Expanded view: full details */}
+          {isExpanded && (
+            <div className="mt-2 pt-2 border-t space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">{order.campaignName || ""}</span>
+                <span className="text-xs text-muted-foreground">
+                  {order.total ? `$${parseFloat(order.total).toFixed(2)}` : ""}
+                </span>
+              </div>
+              {order.submittedAt && (
+                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Clock className="w-3 h-3" />
+                  Submitted: {format(new Date(order.submittedAt), "MMM d")}
+                </div>
+              )}
+              {order.expectedDeliveryDate && (
+                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Truck className="w-3 h-3" />
+                  Delivery: {format(new Date(order.expectedDeliveryDate), "MMM d")}
+                </div>
+              )}
             </div>
           )}
         </CardContent>
