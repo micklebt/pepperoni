@@ -4,15 +4,11 @@ import { format, differenceInDays, addDays, startOfDay, endOfDay } from "date-fn
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { 
   Calendar, 
-  ChevronLeft, 
-  ChevronRight,
   ZoomIn,
   ZoomOut,
-  RotateCcw 
 } from "lucide-react";
 import {
   Tooltip,
@@ -54,6 +50,12 @@ const CAMPAIGN_STATUS_COLORS: Record<string, string> = {
   delivered: "#22c55e",
   completed: "#10b981",
 };
+
+const DEFAULT_STATUS_COLOR = "#64748b";
+
+function getStatusColor(status: string): string {
+  return CAMPAIGN_STATUS_COLORS[status] || DEFAULT_STATUS_COLOR;
+}
 
 const DAY_WIDTH_OPTIONS = [20, 30, 40, 60, 80];
 
@@ -308,8 +310,8 @@ export function UnifiedTimeline() {
                     variant="secondary"
                     className="text-xs flex-shrink-0"
                     style={{ 
-                      backgroundColor: CAMPAIGN_STATUS_COLORS[campaign.status] + "20",
-                      color: CAMPAIGN_STATUS_COLORS[campaign.status],
+                      backgroundColor: getStatusColor(campaign.status) + "20",
+                      color: getStatusColor(campaign.status),
                     }}
                   >
                     {campaign.status}
@@ -444,7 +446,7 @@ export function UnifiedTimeline() {
                             new Date(campaign.milestones[campaign.milestones.length - 1].date),
                             new Date(campaign.milestones[0].date)
                           ) * dayWidth,
-                          backgroundColor: CAMPAIGN_STATUS_COLORS[campaign.status] || "#94a3b8",
+                          backgroundColor: getStatusColor(campaign.status),
                         }}
                       />
                     )}
