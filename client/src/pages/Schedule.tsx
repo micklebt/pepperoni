@@ -4,6 +4,7 @@ import { useSearch } from "wouter";
 import { format, addDays, addBusinessDays } from "date-fns";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { NavHeader } from "@/components/NavHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -507,14 +508,18 @@ export default function Schedule() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-muted-foreground">Loading schedule...</div>
+      <div className="flex flex-col h-full">
+        <NavHeader />
+        <div className="flex items-center justify-center flex-1">
+          <div className="text-muted-foreground">Loading schedule...</div>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="flex flex-col h-full">
+      <NavHeader />
       <div className="flex items-center justify-between p-4 border-b">
         <div>
           <h1 className="text-2xl font-bold">Production & Delivery Schedule</h1>
