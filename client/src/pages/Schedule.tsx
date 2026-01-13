@@ -32,11 +32,11 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
+  useDroppable,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
 import {
-  arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
@@ -85,26 +85,32 @@ interface ScheduleData {
 }
 
 const ORDER_STATUSES = [
-  { value: "submitted", label: "Submitted", color: "bg-blue-500" },
-  { value: "invoiced", label: "Invoiced", color: "bg-purple-500" },
-  { value: "paid", label: "Paid", color: "bg-green-500" },
-  { value: "in_production", label: "In Production", color: "bg-orange-500" },
-  { value: "ready", label: "Ready", color: "bg-cyan-500" },
-  { value: "delivered", label: "Delivered", color: "bg-emerald-500" },
+  { value: "submitted", label: "Submitted", bgClass: "bg-blue-500", cssColor: "#3b82f6" },
+  { value: "invoiced", label: "Invoiced", bgClass: "bg-purple-500", cssColor: "#a855f7" },
+  { value: "paid", label: "Paid", bgClass: "bg-green-500", cssColor: "#22c55e" },
+  { value: "in_production", label: "In Production", bgClass: "bg-orange-500", cssColor: "#f97316" },
+  { value: "ready", label: "Ready", bgClass: "bg-cyan-500", cssColor: "#06b6d4" },
+  { value: "delivered", label: "Delivered", bgClass: "bg-emerald-500", cssColor: "#10b981" },
 ];
 
 const DELIVERY_STATUSES = [
-  { value: "scheduled", label: "Scheduled", color: "bg-blue-500" },
-  { value: "in_transit", label: "In Transit", color: "bg-orange-500" },
-  { value: "delivered", label: "Delivered", color: "bg-green-500" },
-  { value: "confirmed", label: "Confirmed", color: "bg-emerald-500" },
-  { value: "issue_reported", label: "Issue Reported", color: "bg-red-500" },
+  { value: "scheduled", label: "Scheduled", bgClass: "bg-blue-500", cssColor: "#3b82f6" },
+  { value: "in_transit", label: "In Transit", bgClass: "bg-orange-500", cssColor: "#f97316" },
+  { value: "delivered", label: "Delivered", bgClass: "bg-green-500", cssColor: "#22c55e" },
+  { value: "confirmed", label: "Confirmed", bgClass: "bg-emerald-500", cssColor: "#10b981" },
+  { value: "issue_reported", label: "Issue Reported", bgClass: "bg-red-500", cssColor: "#ef4444" },
 ];
 
-function getStatusColor(status: string, type: "order" | "delivery"): string {
+function getStatusBgClass(status: string, type: "order" | "delivery"): string {
   const statuses = type === "order" ? ORDER_STATUSES : DELIVERY_STATUSES;
   const found = statuses.find((s) => s.value === status);
-  return found?.color || "bg-gray-500";
+  return found?.bgClass || "bg-gray-500";
+}
+
+function getStatusCssColor(status: string, type: "order" | "delivery"): string {
+  const statuses = type === "order" ? ORDER_STATUSES : DELIVERY_STATUSES;
+  const found = statuses.find((s) => s.value === status);
+  return found?.cssColor || "#6b7280";
 }
 
 function getStatusLabel(status: string, type: "order" | "delivery"): string {
@@ -217,23 +223,32 @@ function KanbanColumn({
   status,
   items,
   type,
-  color,
+  bgClass,
 }: {
   title: string;
   status: string;
   items: (ScheduleOrder | ScheduleDelivery)[];
   type: "orders" | "deliveries";
-  color: string;
+  bgClass: string;
 }) {
+  const { isOver, setNodeRef } = useDroppable({
+    id: status,
+  });
+
   return (
     <div className="flex flex-col min-w-[280px] max-w-[320px]" data-testid={`kanban-column-${status}`}>
-      <div className={`flex items-center gap-2 p-3 rounded-t-lg ${color}`}>
+      <div className={`flex items-center gap-2 p-3 rounded-t-lg ${bgClass}`}>
         <span className="text-white font-medium">{title}</span>
         <Badge variant="secondary" className="bg-white/20 text-white">
           {items.length}
         </Badge>
       </div>
-      <div className="flex-1 bg-muted/30 rounded-b-lg p-2 min-h-[400px] max-h-[calc(100vh-280px)] overflow-y-auto">
+      <div 
+        ref={setNodeRef}
+        className={`flex-1 rounded-b-lg p-2 min-h-[400px] max-h-[calc(100vh-280px)] overflow-y-auto transition-colors ${
+          isOver ? "bg-muted/50 ring-2 ring-primary" : "bg-muted/30"
+        }`}
+      >
         <SortableContext
           items={items.map((item) => item.id)}
           strategy={verticalListSortingStrategy}
@@ -248,7 +263,7 @@ function KanbanColumn({
         </SortableContext>
         {items.length === 0 && (
           <div className="flex items-center justify-center h-20 text-muted-foreground text-sm">
-            No items
+            Drop here
           </div>
         )}
       </div>
@@ -335,8 +350,8 @@ export default function Schedule() {
           id: `delivery-${delivery.id}`,
           title: `${delivery.organizationName || "Delivery"} - ${delivery.orderNumber || ""}`,
           start: new Date(delivery.scheduledDate),
-          backgroundColor: getStatusColor(delivery.status, "delivery").replace("bg-", ""),
-          borderColor: getStatusColor(delivery.status, "delivery").replace("bg-", ""),
+          backgroundColor: getStatusCssColor(delivery.status, "delivery"),
+          borderColor: getStatusCssColor(delivery.status, "delivery"),
           extendedProps: { type: "delivery", data: delivery },
         });
       }
@@ -348,8 +363,8 @@ export default function Schedule() {
           id: `order-${order.id}`,
           title: `${order.organizationName || "Order"} - ${order.orderNumber || "Draft"}`,
           start: new Date(order.expectedDeliveryDate),
-          backgroundColor: getStatusColor(order.status, "order").replace("bg-", ""),
-          borderColor: getStatusColor(order.status, "order").replace("bg-", ""),
+          backgroundColor: getStatusCssColor(order.status, "order"),
+          borderColor: getStatusCssColor(order.status, "order"),
           extendedProps: { type: "order", data: order },
         });
       }
@@ -522,7 +537,7 @@ export default function Schedule() {
                       status={status.value}
                       items={deliveriesByStatus[status.value] || []}
                       type="deliveries"
-                      color={status.color}
+                      bgClass={status.bgClass}
                     />
                   ))}
                 </div>
@@ -537,7 +552,7 @@ export default function Schedule() {
                       status={status.value}
                       items={ordersByStatus[status.value] || []}
                       type="orders"
-                      color={status.color}
+                      bgClass={status.bgClass}
                     />
                   ))}
                 </div>
