@@ -2454,11 +2454,14 @@ export async function registerRoutes(
 
   app.put("/api/config", async (req: Request, res: Response) => {
     try {
-      const session = req.session as any;
-      if (!session?.user) {
+      if (!req.session.userId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
-      if (session.user.role !== "admin") {
+      const user = await storage.getUser(req.session.userId);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
+      }
+      if (user.role !== "admin") {
         return res.status(403).json({ error: "Admin access required" });
       }
 
@@ -2467,7 +2470,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Invalid configuration", details: validation.errors });
       }
 
-      const updatedConfig = await configService.save(req.body, session.user.username);
+      const updatedConfig = await configService.save(req.body, user.username);
       res.json(updatedConfig);
     } catch (error) {
       console.error("Error saving config:", error);
@@ -2477,11 +2480,14 @@ export async function registerRoutes(
 
   app.put("/api/config/:section", async (req: Request, res: Response) => {
     try {
-      const session = req.session as any;
-      if (!session?.user) {
+      if (!req.session.userId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
-      if (session.user.role !== "admin") {
+      const user = await storage.getUser(req.session.userId);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
+      }
+      if (user.role !== "admin") {
         return res.status(403).json({ error: "Admin access required" });
       }
 
@@ -2495,7 +2501,7 @@ export async function registerRoutes(
       const updatedConfig = await configService.updateSection(
         section as keyof typeof config,
         req.body,
-        session.user.username
+        user.username
       );
       
       res.json(updatedConfig[section as keyof typeof config]);
@@ -2516,11 +2522,14 @@ export async function registerRoutes(
 
   app.post("/api/config/reload", async (req: Request, res: Response) => {
     try {
-      const session = req.session as any;
-      if (!session?.user) {
+      if (!req.session.userId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
-      if (session.user.role !== "admin") {
+      const user = await storage.getUser(req.session.userId);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
+      }
+      if (user.role !== "admin") {
         return res.status(403).json({ error: "Admin access required" });
       }
 

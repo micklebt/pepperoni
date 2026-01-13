@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { LayoutDashboard, FileText, Home, Database, Loader2, Mail, LogIn, LogOut, User, CalendarDays } from "lucide-react";
+import { LayoutDashboard, FileText, Home, Database, Loader2, Mail, LogIn, LogOut, User, CalendarDays, Settings } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -24,6 +24,7 @@ const navItems = [
   { path: "/schedule", label: "Schedule", icon: CalendarDays },
   { path: "/forms", label: "Forms", icon: FileText },
   { path: "/templates", label: "Templates", icon: Mail },
+  { path: "/settings", label: "Settings", icon: Settings },
   { path: "/about", label: "About", icon: Home },
 ];
 

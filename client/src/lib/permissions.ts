@@ -6,6 +6,7 @@ export const routePermissions: Record<string, UserRole[]> = {
   "/schedule": ["admin", "ops"],
   "/forms": ["admin", "ops", "driver", "customer"],
   "/templates": ["admin", "ops"],
+  "/settings": ["admin"],
   "/about": ["admin", "ops", "driver", "customer"],
   "/login": ["admin", "ops", "driver", "customer"],
 };
@@ -22,6 +23,7 @@ export const navItemPermissions: Record<string, UserRole[]> = {
   "/schedule": ["admin", "ops"],
   "/forms": ["admin", "ops", "driver", "customer"],
   "/templates": ["admin", "ops"],
+  "/settings": ["admin"],
   "/about": ["admin", "ops", "driver", "customer"],
 };
 

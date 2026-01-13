@@ -106,8 +106,44 @@ class ConfigService {
     data: AppConfig[K], 
     updatedBy?: string
   ): Promise<AppConfig> {
-    const currentConfig = await this.get();
-    return this.save({ ...currentConfig, [section]: data }, updatedBy);
+    const currentConfig = await this.load(true);
+    
+    const updatedConfig: AppConfig = {
+      ...currentConfig,
+      [section]: data,
+      lastUpdated: new Date().toISOString(),
+      updatedBy: updatedBy || "system",
+    };
+
+    const validated = appConfigSchema.parse(updatedConfig);
+
+    const existingContent = fs.existsSync(CONFIG_FILE_PATH) 
+      ? fs.readFileSync(CONFIG_FILE_PATH, "utf-8") 
+      : "";
+    
+    const headerComments = existingContent
+      .split("\n")
+      .filter(line => line.startsWith("#"))
+      .slice(0, 4)
+      .join("\n");
+
+    const yamlContent = yaml.stringify(validated, {
+      indent: 2,
+      lineWidth: 120,
+    });
+
+    const finalContent = headerComments 
+      ? `${headerComments}\n\n${yamlContent}`
+      : yamlContent;
+
+    fs.writeFileSync(CONFIG_FILE_PATH, finalContent, "utf-8");
+
+    this.config = validated;
+    this.lastLoadTime = Date.now();
+
+    console.log(`[config] Section '${section}' updated by ${updatedBy || "system"}`);
+    
+    return validated;
   }
 
   validate(config: unknown): { valid: boolean; errors?: string[] } {

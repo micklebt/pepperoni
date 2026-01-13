@@ -13,6 +13,7 @@ import Forms from "@/pages/Forms";
 import Pipeline from "@/pages/Pipeline";
 import Templates from "@/pages/Templates";
 import Schedule from "@/pages/Schedule";
+import Settings from "@/pages/Settings";
 import Login from "@/pages/Login";
 
 function Router() {
@@ -33,6 +34,9 @@ function Router() {
       </Route>
       <Route path="/about">
         <ProtectedRoute><About /></ProtectedRoute>
+      </Route>
+      <Route path="/settings">
+        <ProtectedRoute><Settings /></ProtectedRoute>
       </Route>
       <Route component={NotFound} />
     </Switch>
