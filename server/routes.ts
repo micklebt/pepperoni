@@ -11,6 +11,8 @@ import {
 import { z } from "zod";
 import crypto from "crypto";
 import { seedDemoData } from "./seed-demo-data";
+import { configService } from "./config-service";
+import { appConfigSchema } from "@shared/config";
 
 function hashPassword(password: string): string {
   return crypto.createHash("sha256").update(password).digest("hex");
@@ -2420,6 +2422,114 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching timeline campaigns:", error);
       res.status(500).json({ error: "Failed to fetch timeline data" });
+    }
+  });
+
+  // Configuration endpoints
+  app.get("/api/config", async (req: Request, res: Response) => {
+    try {
+      const config = await configService.get();
+      res.json(config);
+    } catch (error) {
+      console.error("Error loading config:", error);
+      res.status(500).json({ error: "Failed to load configuration" });
+    }
+  });
+
+  app.get("/api/config/:section", async (req: Request, res: Response) => {
+    try {
+      const section = req.params.section as keyof typeof appConfigSchema.shape;
+      const config = await configService.get();
+      
+      if (!(section in config)) {
+        return res.status(404).json({ error: `Config section '${section}' not found` });
+      }
+      
+      res.json(config[section as keyof typeof config]);
+    } catch (error) {
+      console.error("Error loading config section:", error);
+      res.status(500).json({ error: "Failed to load configuration section" });
+    }
+  });
+
+  app.put("/api/config", async (req: Request, res: Response) => {
+    try {
+      const session = req.session as any;
+      if (!session?.user) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (session.user.role !== "admin") {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const validation = configService.validate(req.body);
+      if (!validation.valid) {
+        return res.status(400).json({ error: "Invalid configuration", details: validation.errors });
+      }
+
+      const updatedConfig = await configService.save(req.body, session.user.username);
+      res.json(updatedConfig);
+    } catch (error) {
+      console.error("Error saving config:", error);
+      res.status(500).json({ error: "Failed to save configuration" });
+    }
+  });
+
+  app.put("/api/config/:section", async (req: Request, res: Response) => {
+    try {
+      const session = req.session as any;
+      if (!session?.user) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (session.user.role !== "admin") {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const section = req.params.section;
+      const config = await configService.get();
+      
+      if (!(section in config)) {
+        return res.status(404).json({ error: `Config section '${section}' not found` });
+      }
+
+      const updatedConfig = await configService.updateSection(
+        section as keyof typeof config,
+        req.body,
+        session.user.username
+      );
+      
+      res.json(updatedConfig[section as keyof typeof config]);
+    } catch (error) {
+      console.error("Error saving config section:", error);
+      res.status(500).json({ error: "Failed to save configuration section" });
+    }
+  });
+
+  app.post("/api/config/validate", async (req: Request, res: Response) => {
+    try {
+      const validation = configService.validate(req.body);
+      res.json(validation);
+    } catch (error) {
+      res.status(500).json({ error: "Validation failed" });
+    }
+  });
+
+  app.post("/api/config/reload", async (req: Request, res: Response) => {
+    try {
+      const session = req.session as any;
+      if (!session?.user) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (session.user.role !== "admin") {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      configService.clearCache();
+      const config = await configService.load(true);
+      res.json({ message: "Configuration reloaded", version: config.version });
+    } catch (error) {
+      console.error("Error reloading config:", error);
+      res.status(500).json({ error: "Failed to reload configuration" });
     }
   });
 
