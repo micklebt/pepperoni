@@ -83,8 +83,11 @@ function TimelineChartView({
   chartData: ChartDataItem[];
   maxOffset: number;
 }) {
+  // Sort from earliest to latest (Campaign Start at top, Delivery Date at bottom)
+  // offsetDays: negative = before delivery, positive = after delivery
+  // Ascending sort puts most negative (earliest) first
   const sortedData = useMemo(() => {
-    return [...chartData].sort((a, b) => b.offsetDays - a.offsetDays);
+    return [...chartData].sort((a, b) => a.offsetDays - b.offsetDays);
   }, [chartData]);
 
   return (
@@ -153,8 +156,11 @@ function TimelineTableView({
   deliveryDate: Date;
   milestones: TimelineMilestone[];
 }) {
+  // Sort from earliest to latest (Campaign Start at top, Delivery Date at bottom)
+  // offsetDays: negative = before delivery, positive = after delivery
+  // Ascending sort puts most negative (earliest) first
   const sortedMilestones = useMemo(() => {
-    return [...milestones].sort((a, b) => b.offsetDays - a.offsetDays);
+    return [...milestones].sort((a, b) => a.offsetDays - b.offsetDays);
   }, [milestones]);
 
   const today = new Date();
