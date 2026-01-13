@@ -387,96 +387,148 @@ export function UnifiedTimeline() {
                   <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-3 h-3 bg-red-500 rounded-full" />
                 </div>
 
-                {campaigns.map((campaign, rowIndex) => (
-                  <div
-                    key={campaign.id}
-                    className={`relative border-b ${
-                      rowIndex % 2 === 0 ? "bg-background" : "bg-muted/20"
-                    }`}
-                    style={{ height: ROW_HEIGHT }}
-                  >
-                    {campaign.milestones.map((milestone, milestoneIndex) => {
-                      const milestoneDate = new Date(milestone.date);
-                      const daysFromStart = differenceInDays(milestoneDate, dateRange.start);
-                      const left = daysFromStart * dayWidth;
-                      
-                      return (
-                        <Tooltip key={milestone.id}>
-                          <TooltipTrigger asChild>
-                            <div
-                              className="absolute top-1/2 -translate-y-1/2 cursor-pointer transition-transform hover:scale-110"
-                              style={{ 
-                                left: left + (dayWidth / 2) - 8,
-                              }}
-                              data-testid={`milestone-${campaign.id}-${milestoneIndex}`}
-                            >
-                              <div
-                                className="w-4 h-4 rounded-full border-2 border-white shadow-md"
-                                style={{ backgroundColor: milestone.color }}
-                              />
-                            </div>
-                          </TooltipTrigger>
-                          <TooltipContent side="top" className="z-50">
-                            <div className="text-sm">
-                              <p className="font-medium">{milestone.label}</p>
-                              <p className="text-muted-foreground">
-                                {format(milestoneDate, "MMM d, yyyy")}
-                              </p>
-                              {milestone.offsetDays !== 0 && (
-                                <p className="text-xs text-muted-foreground">
-                                  {milestone.offsetDays < 0 
-                                    ? `${Math.abs(milestone.offsetDays)} days before delivery`
-                                    : milestone.offsetDays > 0
-                                      ? `${milestone.offsetDays} days after delivery`
-                                      : "Delivery Day"}
-                                </p>
-                              )}
-                            </div>
-                          </TooltipContent>
-                        </Tooltip>
-                      );
-                    })}
+                {campaigns.map((campaign, rowIndex) => {
+                  const sortedMilestones = [...campaign.milestones].sort(
+                    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+                  );
+                  
+                  const firstMilestone = sortedMilestones[0];
+                  const lastMilestone = sortedMilestones[sortedMilestones.length - 1];
+                  
+                  const ribbonStart = firstMilestone 
+                    ? differenceInDays(new Date(firstMilestone.date), dateRange.start) * dayWidth + (dayWidth / 2)
+                    : 0;
+                  const ribbonWidth = (firstMilestone && lastMilestone)
+                    ? differenceInDays(new Date(lastMilestone.date), new Date(firstMilestone.date)) * dayWidth
+                    : 0;
+                  
+                  const statusColor = getStatusColor(campaign.status);
+                  
+                  return (
+                    <div
+                      key={campaign.id}
+                      className={`relative border-b ${
+                        rowIndex % 2 === 0 ? "bg-background" : "bg-muted/20"
+                      }`}
+                      style={{ height: ROW_HEIGHT }}
+                    >
+                      {campaign.milestones.length > 1 && (
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 rounded-md"
+                          style={{
+                            left: ribbonStart,
+                            width: Math.max(ribbonWidth, 4),
+                            height: 20,
+                            background: `linear-gradient(90deg, ${statusColor}40 0%, ${statusColor}60 50%, ${statusColor}40 100%)`,
+                            borderTop: `2px solid ${statusColor}`,
+                            borderBottom: `2px solid ${statusColor}`,
+                          }}
+                          data-testid={`ribbon-${campaign.id}`}
+                        />
+                      )}
 
-                    {campaign.milestones.length > 1 && (
-                      <div
-                        className="absolute top-1/2 -translate-y-1/2 h-1 rounded-full opacity-30"
-                        style={{
-                          left: differenceInDays(new Date(campaign.milestones[0].date), dateRange.start) * dayWidth + (dayWidth / 2),
-                          width: differenceInDays(
-                            new Date(campaign.milestones[campaign.milestones.length - 1].date),
-                            new Date(campaign.milestones[0].date)
-                          ) * dayWidth,
-                          backgroundColor: getStatusColor(campaign.status),
-                        }}
-                      />
-                    )}
-                  </div>
-                ))}
+                      {campaign.milestones.map((milestone, milestoneIndex) => {
+                        const milestoneDate = new Date(milestone.date);
+                        const daysFromStart = differenceInDays(milestoneDate, dateRange.start);
+                        const left = daysFromStart * dayWidth;
+                        
+                        const isDeliveryMilestone = milestone.type === "delivery_date" || milestone.type === "delivery_scheduled";
+                        const isTargetDate = milestone.type === "order_deadline" || milestone.type === "cutoff_date" || milestone.type === "final_order_due";
+                        
+                        return (
+                          <Tooltip key={milestone.id}>
+                            <TooltipTrigger asChild>
+                              <div
+                                className="absolute top-1/2 -translate-y-1/2 cursor-pointer transition-transform hover:scale-125 z-10"
+                                style={{ 
+                                  left: left + (dayWidth / 2) - (isDeliveryMilestone ? 10 : 8),
+                                }}
+                                data-testid={`milestone-${campaign.id}-${milestoneIndex}`}
+                              >
+                                {isDeliveryMilestone ? (
+                                  <div
+                                    className="w-5 h-5 rounded-full border-3 border-white shadow-lg flex items-center justify-center"
+                                    style={{ 
+                                      backgroundColor: milestone.color,
+                                      boxShadow: `0 0 0 2px ${milestone.color}, 0 2px 8px rgba(0,0,0,0.3)`,
+                                    }}
+                                  >
+                                    <div className="w-2 h-2 rounded-full bg-white" />
+                                  </div>
+                                ) : isTargetDate ? (
+                                  <div
+                                    className="w-4 h-4 rotate-45 border-2 border-white shadow-md"
+                                    style={{ 
+                                      backgroundColor: milestone.color,
+                                      boxShadow: `0 0 0 1px ${milestone.color}`,
+                                    }}
+                                  />
+                                ) : (
+                                  <div
+                                    className="w-4 h-4 rounded-full border-2 border-white shadow-md"
+                                    style={{ 
+                                      backgroundColor: milestone.color,
+                                    }}
+                                  />
+                                )}
+                              </div>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" className="z-50">
+                              <div className="text-sm">
+                                <p className="font-medium">{milestone.label}</p>
+                                <p className="text-muted-foreground">
+                                  {format(milestoneDate, "MMM d, yyyy")}
+                                </p>
+                                {milestone.offsetDays !== 0 && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {milestone.offsetDays < 0 
+                                      ? `${Math.abs(milestone.offsetDays)} days before delivery`
+                                      : milestone.offsetDays > 0
+                                        ? `${milestone.offsetDays} days after delivery`
+                                        : "Delivery Day"}
+                                  </p>
+                                )}
+                              </div>
+                            </TooltipContent>
+                          </Tooltip>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-4 p-4 border-t bg-muted/30 flex-wrap">
+        <div className="flex items-center gap-6 p-4 border-t bg-muted/30 flex-wrap">
           <span className="text-sm font-medium">Legend:</span>
           <div className="flex items-center gap-1">
             <div className="w-3 h-3 rounded-full bg-red-500" />
             <span className="text-xs text-muted-foreground">Today</span>
           </div>
-          {[
-            { label: "Campaign Start", color: "#22c55e" },
-            { label: "Order Deadline", color: "#f59e0b" },
-            { label: "Production", color: "#8b5cf6" },
-            { label: "Delivery", color: "#dc2626" },
-          ].map((item) => (
-            <div key={item.label} className="flex items-center gap-1">
-              <div 
-                className="w-3 h-3 rounded-full" 
-                style={{ backgroundColor: item.color }}
-              />
-              <span className="text-xs text-muted-foreground">{item.label}</span>
+          <div className="flex items-center gap-1">
+            <div className="w-8 h-3 rounded-sm" style={{ background: "linear-gradient(90deg, #3b82f640 0%, #3b82f660 50%, #3b82f640 100%)", borderTop: "2px solid #3b82f6", borderBottom: "2px solid #3b82f6" }} />
+            <span className="text-xs text-muted-foreground">Campaign Duration</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: "#22c55e" }} />
+            <span className="text-xs text-muted-foreground">Campaign Start</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <div className="w-3 h-3 rotate-45" style={{ backgroundColor: "#f59e0b" }} />
+            <span className="text-xs text-muted-foreground">Deadline (Target)</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <div className="w-3 h-3 rounded-full" style={{ backgroundColor: "#8b5cf6" }} />
+            <span className="text-xs text-muted-foreground">Production</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <div className="w-4 h-4 rounded-full flex items-center justify-center" style={{ backgroundColor: "#dc2626", boxShadow: "0 0 0 2px #dc2626" }}>
+              <div className="w-1.5 h-1.5 rounded-full bg-white" />
             </div>
-          ))}
+            <span className="text-xs text-muted-foreground">Delivery</span>
+          </div>
         </div>
       </CardContent>
     </Card>
