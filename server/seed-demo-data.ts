@@ -97,12 +97,16 @@ const streetNames = [
   "Washington Avenue", "Market Street", "Mill Road", "River Road", "Highland Avenue"
 ];
 
-const campaignNames = [
-  "Spring Fundraiser", "Fall Fundraiser", "Holiday Campaign", "Sports Equipment Fund",
-  "Band Trip Fund", "Field Trip Fund", "Summer Camp Fund", "Scholarship Fund",
-  "Technology Upgrade", "Playground Equipment", "Uniform Fund", "Competition Travel",
-  "Community Outreach", "Building Renovation", "Arts Program Support", "Annual Gala"
+const campaignEventTypes = [
+  "Spring Fundraiser", "Fall Fundraiser", "Holiday Sale", "Winter Drive",
+  "Summer Kickoff", "Back to School", "End of Year", "Tournament Fund",
+  "Trip Fund", "Equipment Drive", "Scholarship Drive", "Upgrade Campaign",
+  "Community Outreach", "Renovation Fund", "Arts Support", "Annual Sale"
 ];
+
+// Seasons for campaign naming variety
+const seasons = ["Spring", "Summer", "Fall", "Winter"];
+const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 const timeWindows = [
   "9:00 AM - 11:00 AM", "10:00 AM - 12:00 PM", "11:00 AM - 1:00 PM",
@@ -225,6 +229,7 @@ export async function seedDemoData() {
   // Create 120 campaigns spread across 18 months (Jan 2025 to July 2026)
   // Each campaign gets a unique organization to avoid duplicate organizations on same dates
   const shuffledOrgs = [...createdOrganizations].sort(() => Math.random() - 0.5);
+  const usedCampaignNames = new Set<string>();
   
   for (let i = 0; i < 120; i++) {
     // Use different organization for each campaign to spread data
@@ -237,33 +242,70 @@ export async function seedDemoData() {
     // Spread campaigns evenly from Jan 2025 to July 2026 (570 days total)
     // Add randomization to prevent clustering
     const baseOffset = Math.floor((i / 120) * 570);
-    const randomOffset = randomInt(-7, 7); // Add some variation
+    const randomOffset = randomInt(-14, 14); // More variation
     const campaignStartOffset = Math.max(0, baseOffset + randomOffset);
     const startDate = addDays(new Date("2025-01-01"), campaignStartOffset);
-    const campaignDuration = randomInt(14, 30); // Shorter, more varied durations
+    const campaignDuration = randomInt(21, 45); // More varied durations
     const endDate = addDays(startDate, campaignDuration);
-    const deliveryOffset = randomInt(5, 14); // More varied delivery offsets
+    const deliveryOffset = randomInt(3, 21); // Wider delivery offset range
     const deliveryDate = addDays(endDate, deliveryOffset);
     
-    // Determine status based on delivery date relative to now
+    // Determine status with weighted distribution for better mix
+    // Goal: ~35% scheduled, ~20% in various active states, ~25% future/pending, ~20% completed
     let status: typeof campaignStatuses[number];
+    const rand = Math.random();
     if (deliveryDate < now) {
-      status = randomFromArray(["delivered", "completed"]);
+      // Past deliveries: 60% delivered/completed, 40% still scheduled (backlog)
+      if (rand < 0.4) {
+        status = "scheduled"; // Overdue but still scheduled
+      } else if (rand < 0.7) {
+        status = "delivered";
+      } else {
+        status = "completed";
+      }
     } else if (endDate < now) {
-      status = randomFromArray(["submitted", "production", "scheduled"]);
+      // Ended but not yet delivered: mostly production/scheduled
+      if (rand < 0.5) {
+        status = "scheduled";
+      } else if (rand < 0.75) {
+        status = "production";
+      } else {
+        status = "submitted";
+      }
     } else if (startDate < now) {
-      status = randomFromArray(["active", "collecting"]);
+      // Currently active
+      if (rand < 0.6) {
+        status = "collecting";
+      } else {
+        status = "active";
+      }
     } else {
+      // Future campaigns
       status = "pending";
     }
     
-    const campaignName = randomFromArray(campaignNames);
+    // Generate unique campaign name: OrgShortName + EventType + Month/Year
+    const orgData = await db.select().from(organizations).where(sql`id = ${org.id}`);
+    const orgName = orgData[0]?.name || "Organization";
+    const orgShortName = orgName.split(" ").slice(0, 2).join(" ");
+    const eventType = campaignEventTypes[i % campaignEventTypes.length]; // Cycle through event types
+    const monthName = months[startDate.getMonth()];
     const year = startDate.getFullYear();
+    
+    // Create unique campaign name
+    let campaignName = `${orgShortName} ${eventType}`;
+    let nameAttempt = 0;
+    while (usedCampaignNames.has(`${campaignName} ${monthName} ${year}`) && nameAttempt < 10) {
+      campaignName = `${orgShortName} ${seasons[nameAttempt % 4]} ${year}`;
+      nameAttempt++;
+    }
+    const fullCampaignName = `${campaignName} ${monthName} ${year}`;
+    usedCampaignNames.add(fullCampaignName);
     
     const result = await db.insert(campaigns).values({
       organizationId: org.id,
       contactId: primaryContact.id,
-      name: `${campaignName} ${year}`,
+      name: fullCampaignName,
       goalAmount: randomDecimal(500, 5000),
       status,
       startDate,
@@ -408,13 +450,28 @@ export async function seedDemoData() {
     
     const org = createdOrganizations.find(o => o.id === campaign.orgId);
     
-    // Most deliveries should be "scheduled" so users can practice adjusting the delivery schedule
-    // Only ~20% of past delivered orders will show as delivered/confirmed
+    // Create a realistic mix of delivery statuses
+    // ~50% scheduled (for calendar practice), ~15% in_transit, ~25% delivered, ~10% confirmed
     let deliveryStatus: "scheduled" | "in_transit" | "delivered" | "confirmed";
-    if (orderStatus === "delivered" && Math.random() < 0.2) {
-      deliveryStatus = randomFromArray(["delivered", "confirmed"]);
+    const deliveryRand = Math.random();
+    
+    if (orderStatus === "delivered") {
+      // Completed orders: 30% delivered, 20% confirmed, 50% still scheduled (backlog)
+      if (deliveryRand < 0.3) {
+        deliveryStatus = "delivered";
+      } else if (deliveryRand < 0.5) {
+        deliveryStatus = "confirmed";
+      } else {
+        deliveryStatus = "scheduled";
+      }
+    } else if (orderStatus === "ready") {
+      // Ready orders: 60% scheduled, 40% in_transit
+      deliveryStatus = deliveryRand < 0.6 ? "scheduled" : "in_transit";
+    } else if (orderStatus === "in_production" || orderStatus === "paid") {
+      // In progress: 80% scheduled, 20% in_transit
+      deliveryStatus = deliveryRand < 0.8 ? "scheduled" : "in_transit";
     } else {
-      // 80%+ of all deliveries are "scheduled" for calendar adjustment practice
+      // Draft/submitted orders: always scheduled
       deliveryStatus = "scheduled";
     }
     
