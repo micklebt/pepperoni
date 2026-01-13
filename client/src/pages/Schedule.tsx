@@ -16,7 +16,18 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { 
   Calendar as CalendarIcon, 
   LayoutGrid, 
@@ -29,7 +40,11 @@ import {
   ChevronRight,
   GitBranch,
   Phone,
-  X
+  X,
+  Edit,
+  FileText,
+  CalendarDays,
+  CheckCircle
 } from "lucide-react";
 import TimelineChart, { type TimelineMilestone } from "@/components/TimelineChart";
 
@@ -157,7 +172,13 @@ function StatusLegend({ type, compact = false }: { type: "order" | "delivery"; c
   );
 }
 
-function SortableDeliveryCard({ delivery }: { delivery: ScheduleDelivery }) {
+function SortableDeliveryCard({ 
+  delivery, 
+  onContextMenu 
+}: { 
+  delivery: ScheduleDelivery;
+  onContextMenu?: (delivery: ScheduleDelivery, e: React.MouseEvent) => void;
+}) {
   const {
     attributes,
     listeners,
@@ -174,7 +195,16 @@ function SortableDeliveryCard({ delivery }: { delivery: ScheduleDelivery }) {
   };
 
   return (
-    <div ref={setNodeRef} style={style} {...attributes} {...listeners}>
+    <div 
+      ref={setNodeRef} 
+      style={style} 
+      {...attributes} 
+      {...listeners}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onContextMenu?.(delivery, e);
+      }}
+    >
       <Card className="mb-2 cursor-grab active:cursor-grabbing hover-elevate" data-testid={`kanban-card-delivery-${delivery.id}`}>
         <CardContent className="p-3">
           <div className="flex items-center justify-between mb-2">
@@ -213,7 +243,13 @@ function SortableDeliveryCard({ delivery }: { delivery: ScheduleDelivery }) {
   );
 }
 
-function SortableOrderCard({ order }: { order: ScheduleOrder }) {
+function SortableOrderCard({ 
+  order,
+  onContextMenu 
+}: { 
+  order: ScheduleOrder;
+  onContextMenu?: (order: ScheduleOrder, e: React.MouseEvent) => void;
+}) {
   const {
     attributes,
     listeners,
@@ -230,7 +266,16 @@ function SortableOrderCard({ order }: { order: ScheduleOrder }) {
   };
 
   return (
-    <div ref={setNodeRef} style={style} {...attributes} {...listeners}>
+    <div 
+      ref={setNodeRef} 
+      style={style} 
+      {...attributes} 
+      {...listeners}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onContextMenu?.(order, e);
+      }}
+    >
       <Card className="mb-2 cursor-grab active:cursor-grabbing hover-elevate" data-testid={`kanban-card-order-${order.id}`}>
         <CardContent className="p-3">
           <div className="flex items-center justify-between mb-2">
@@ -262,12 +307,16 @@ function KanbanColumn({
   items,
   type,
   bgClass,
+  onDeliveryContextMenu,
+  onOrderContextMenu,
 }: {
   title: string;
   status: string;
   items: (ScheduleOrder | ScheduleDelivery)[];
   type: "orders" | "deliveries";
   bgClass: string;
+  onDeliveryContextMenu?: (delivery: ScheduleDelivery, e: React.MouseEvent) => void;
+  onOrderContextMenu?: (order: ScheduleOrder, e: React.MouseEvent) => void;
 }) {
   const { isOver, setNodeRef } = useDroppable({
     id: status,
@@ -293,9 +342,17 @@ function KanbanColumn({
         >
           {items.map((item) =>
             type === "orders" ? (
-              <SortableOrderCard key={item.id} order={item as ScheduleOrder} />
+              <SortableOrderCard 
+                key={item.id} 
+                order={item as ScheduleOrder} 
+                onContextMenu={onOrderContextMenu}
+              />
             ) : (
-              <SortableDeliveryCard key={item.id} delivery={item as ScheduleDelivery} />
+              <SortableDeliveryCard 
+                key={item.id} 
+                delivery={item as ScheduleDelivery} 
+                onContextMenu={onDeliveryContextMenu}
+              />
             )
           )}
         </SortableContext>
@@ -357,6 +414,13 @@ export default function Schedule() {
   const [activeItem, setActiveItem] = useState<ScheduleOrder | ScheduleDelivery | null>(null);
   const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
   const [selectedDelivery, setSelectedDelivery] = useState<ScheduleDelivery | null>(null);
+  const [rescheduleDialogOpen, setRescheduleDialogOpen] = useState(false);
+  const [rescheduleDeliveryData, setRescheduleDeliveryData] = useState<ScheduleDelivery | null>(null);
+  const [newDeliveryDate, setNewDeliveryDate] = useState<string>("");
+  const [contextMenuOpen, setContextMenuOpen] = useState(false);
+  const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 });
+  const [contextMenuDelivery, setContextMenuDelivery] = useState<ScheduleDelivery | null>(null);
+  const [contextMenuOrder, setContextMenuOrder] = useState<ScheduleOrder | null>(null);
 
   // Update view when URL changes
   useEffect(() => {
@@ -612,11 +676,17 @@ export default function Schedule() {
                 eventDrop={handleEventDrop}
                 eventClick={handleEventClick}
                 height="calc(100vh - 260px)"
-                eventContent={(eventInfo) => (
-                  <div className="p-1 text-xs overflow-hidden cursor-pointer">
-                    <div className="font-medium truncate">{eventInfo.event.title}</div>
-                  </div>
-                )}
+                eventDidMount={(info) => {
+                  // Add right-click context menu handler
+                  info.el.addEventListener("contextmenu", (e) => {
+                    e.preventDefault();
+                    const delivery = info.event.extendedProps.data as ScheduleDelivery;
+                    setContextMenuDelivery(delivery);
+                    setContextMenuOrder(null);
+                    setContextMenuPosition({ x: e.clientX, y: e.clientY });
+                    setContextMenuOpen(true);
+                  });
+                }}
               />
             </CardContent>
           </Card>
@@ -654,6 +724,12 @@ export default function Schedule() {
                       items={deliveriesByStatus[status.value] || []}
                       type="deliveries"
                       bgClass={status.bgClass}
+                      onDeliveryContextMenu={(delivery, e) => {
+                        setContextMenuDelivery(delivery);
+                        setContextMenuOrder(null);
+                        setContextMenuPosition({ x: e.clientX, y: e.clientY });
+                        setContextMenuOpen(true);
+                      }}
                     />
                   ))}
                 </div>
@@ -669,6 +745,12 @@ export default function Schedule() {
                       items={ordersByStatus[status.value] || []}
                       type="orders"
                       bgClass={status.bgClass}
+                      onOrderContextMenu={(order, e) => {
+                        setContextMenuOrder(order);
+                        setContextMenuDelivery(null);
+                        setContextMenuPosition({ x: e.clientX, y: e.clientY });
+                        setContextMenuOpen(true);
+                      }}
                     />
                   ))}
                 </div>
@@ -881,6 +963,194 @@ export default function Schedule() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Floating Context Menu */}
+      {contextMenuOpen && (contextMenuDelivery || contextMenuOrder) && (
+        <div
+          className="fixed inset-0 z-50"
+          onClick={() => setContextMenuOpen(false)}
+          data-testid="context-menu-overlay"
+        >
+          <Card
+            className="absolute min-w-[200px] py-1 shadow-lg"
+            style={{
+              left: contextMenuPosition.x,
+              top: contextMenuPosition.y,
+            }}
+            onClick={(e) => e.stopPropagation()}
+            data-testid="context-menu-card"
+          >
+            {contextMenuDelivery && (
+              <>
+                <div className="px-3 py-2 text-xs text-muted-foreground font-medium">
+                  {contextMenuDelivery.organizationName || "Delivery"}
+                </div>
+                <Separator />
+                <button
+                  className="w-full px-3 py-2 text-sm text-left hover-elevate flex items-center gap-2"
+                  onClick={() => {
+                    setSelectedDelivery(contextMenuDelivery);
+                    setContextMenuOpen(false);
+                  }}
+                  data-testid="context-menu-view-details"
+                >
+                  <FileText className="w-4 h-4" />
+                  View Details
+                </button>
+                <button
+                  className="w-full px-3 py-2 text-sm text-left hover-elevate flex items-center gap-2"
+                  onClick={() => {
+                    setRescheduleDeliveryData(contextMenuDelivery);
+                    setNewDeliveryDate(
+                      contextMenuDelivery.scheduledDate
+                        ? format(new Date(contextMenuDelivery.scheduledDate), "yyyy-MM-dd")
+                        : ""
+                    );
+                    setRescheduleDialogOpen(true);
+                    setContextMenuOpen(false);
+                  }}
+                  data-testid="context-menu-reschedule"
+                >
+                  <CalendarDays className="w-4 h-4" />
+                  Change Delivery Date
+                </button>
+                {contextMenuDelivery.orderId && (
+                  <button
+                    className="w-full px-3 py-2 text-sm text-left hover-elevate flex items-center gap-2"
+                    onClick={() => {
+                      window.location.href = `/forms?form=order&orderId=${contextMenuDelivery.orderId}`;
+                    }}
+                    data-testid="context-menu-view-order"
+                  >
+                    <Package className="w-4 h-4" />
+                    View Order
+                  </button>
+                )}
+                <Separator />
+                <div className="px-3 py-1.5 text-xs text-muted-foreground">Change Status</div>
+                {DELIVERY_STATUSES.map((status) => (
+                  <button
+                    key={status.value}
+                    className={`w-full px-3 py-2 text-sm text-left hover-elevate flex items-center gap-2 ${
+                      contextMenuDelivery.status === status.value ? "bg-accent" : ""
+                    }`}
+                    onClick={() => {
+                      updateDeliveryStatusMutation.mutate({
+                        id: contextMenuDelivery.id,
+                        status: status.value,
+                      });
+                      setContextMenuOpen(false);
+                    }}
+                    data-testid={`context-menu-status-${status.value}`}
+                  >
+                    <div
+                      className="w-3 h-3 rounded-sm"
+                      style={{ backgroundColor: status.cssColor }}
+                    />
+                    {status.label}
+                    {contextMenuDelivery.status === status.value && (
+                      <CheckCircle className="w-3 h-3 ml-auto text-primary" />
+                    )}
+                  </button>
+                ))}
+              </>
+            )}
+            {contextMenuOrder && (
+              <>
+                <div className="px-3 py-2 text-xs text-muted-foreground font-medium">
+                  {contextMenuOrder.organizationName || "Order"} - {contextMenuOrder.orderNumber || ""}
+                </div>
+                <Separator />
+                <button
+                  className="w-full px-3 py-2 text-sm text-left hover-elevate flex items-center gap-2"
+                  onClick={() => {
+                    window.location.href = `/forms?form=order&orderId=${contextMenuOrder.id}`;
+                  }}
+                  data-testid="context-menu-edit-order"
+                >
+                  <Edit className="w-4 h-4" />
+                  Edit Order
+                </button>
+                <Separator />
+                <div className="px-3 py-1.5 text-xs text-muted-foreground">Change Status</div>
+                {ORDER_STATUSES.map((status) => (
+                  <button
+                    key={status.value}
+                    className={`w-full px-3 py-2 text-sm text-left hover-elevate flex items-center gap-2 ${
+                      contextMenuOrder.status === status.value ? "bg-accent" : ""
+                    }`}
+                    onClick={() => {
+                      updateOrderStatusMutation.mutate({
+                        id: contextMenuOrder.id,
+                        status: status.value,
+                      });
+                      setContextMenuOpen(false);
+                    }}
+                    data-testid={`context-menu-order-status-${status.value}`}
+                  >
+                    <div
+                      className="w-3 h-3 rounded-sm"
+                      style={{ backgroundColor: status.cssColor }}
+                    />
+                    {status.label}
+                    {contextMenuOrder.status === status.value && (
+                      <CheckCircle className="w-3 h-3 ml-auto text-primary" />
+                    )}
+                  </button>
+                ))}
+              </>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {/* Reschedule Dialog */}
+      <Dialog open={rescheduleDialogOpen} onOpenChange={setRescheduleDialogOpen}>
+        <DialogContent className="max-w-sm" data-testid="reschedule-dialog">
+          <DialogHeader>
+            <DialogTitle>Reschedule Delivery</DialogTitle>
+            <DialogDescription>
+              {rescheduleDeliveryData?.organizationName || "Select a new delivery date"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="new-date">New Delivery Date</Label>
+              <Input
+                id="new-date"
+                type="date"
+                value={newDeliveryDate}
+                onChange={(e) => setNewDeliveryDate(e.target.value)}
+                data-testid="input-new-date"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setRescheduleDialogOpen(false)}
+                data-testid="button-cancel-reschedule"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  if (rescheduleDeliveryData && newDeliveryDate) {
+                    rescheduleDeliveryMutation.mutate({
+                      id: rescheduleDeliveryData.id,
+                      scheduledDate: new Date(newDeliveryDate).toISOString(),
+                    });
+                    setRescheduleDialogOpen(false);
+                  }
+                }}
+                disabled={!newDeliveryDate}
+                data-testid="button-confirm-reschedule"
+              >
+                Reschedule
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
