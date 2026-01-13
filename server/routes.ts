@@ -10,6 +10,7 @@ import {
 } from "../shared/schema";
 import { z } from "zod";
 import crypto from "crypto";
+import { seedDemoData } from "./seed-demo-data";
 
 function hashPassword(password: string): string {
   return crypto.createHash("sha256").update(password).digest("hex");
@@ -2171,10 +2172,15 @@ export async function registerRoutes(
         { contactId: contactData[6].id, campaignId: campaignData[3].id, type: "email", direction: "outbound", subject: "Delivery Confirmation", content: "Confirmed delivery date and time window for January 25th." },
       ]);
 
-      console.log("Database seeded successfully!");
+      console.log("Base data seeded. Now seeding comprehensive demo data...");
+      
+      // Seed comprehensive demo data with 100+ organizations, campaigns, orders, etc.
+      await seedDemoData();
+
+      console.log("Database seeded successfully with comprehensive demo data!");
       res.json({ 
         success: true, 
-        message: "Demo data loaded successfully! The database now contains sample organizations, contacts, campaigns, orders, and more." 
+        message: "Comprehensive demo data loaded! 100+ organizations, 200+ contacts, 120 campaigns, and related orders, deliveries, payments, and feedback - spanning January 2025 through July 2026." 
       });
     } catch (error) {
       console.error("Error seeding database:", error);

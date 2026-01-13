@@ -8,6 +8,17 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 
 ## Recent Changes (January 2026)
 
+### Comprehensive Demo Data Seeding
+- Added `server/seed-demo-data.ts` with high-fidelity test data generator
+- **Load Demo Data** button in nav header triggers `/api/admin/seed` endpoint
+- Creates 100+ organizations across WV, OH, PA, MD, VA with varied types (schools, churches, sports teams, civic groups)
+- Generates 200+ contacts with varied lead statuses, roles, and contact info
+- Creates 120 campaigns spanning January 2025 through July 2026 with proper status progression
+- Populates 170+ orders with 700+ line items, state-based tax calculations, and optional fees
+- Creates 150+ deliveries, payments, feedback entries, and 450+ communication log entries
+- Adds 3 lead time templates (Standard 4-Week, Express 2-Week, Extended 6-Week)
+- Respects foreign key constraints with proper insertion order
+
 ### Authentication & Role-Based Access Control
 - Complete authentication system with login/logout functionality
 - Four user roles: `admin`, `ops`, `driver`, `customer`
