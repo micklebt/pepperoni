@@ -14,6 +14,20 @@ export const paymentStatusEnum = pgEnum('payment_status', ['pending', 'invoiced'
 export const userRoleEnum = pgEnum('user_role', ['admin', 'ops', 'driver', 'customer']);
 export const templateTypeEnum = pgEnum('template_type', ['email', 'sms']);
 
+// Lead time milestone types
+export const milestoneTypeEnum = pgEnum('milestone_type', [
+  'campaign_start',
+  'order_deadline', 
+  'payment_due',
+  'final_order_due',
+  'production_start',
+  'production_complete',
+  'delivery_scheduled',
+  'delivery_date',
+  'followup_due',
+  'custom'
+]);
+
 // Users table (for internal staff and customers)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -26,6 +40,32 @@ export const users = pgTable("users", {
   phone: text("phone"),
   isActive: boolean("is_active").default(true),
   lastLoginAt: timestamp("last_login_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Lead Time Templates table (for configuring milestone offsets from delivery date)
+export const leadTimeTemplates = pgTable("lead_time_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description"),
+  isDefault: boolean("is_default").default(false),
+  isActive: boolean("is_active").default(true),
+  createdBy: varchar("created_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Lead Time Milestones table (individual rules within a template)
+export const leadTimeMilestones = pgTable("lead_time_milestones", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").references(() => leadTimeTemplates.id).notNull(),
+  milestoneType: milestoneTypeEnum("milestone_type").notNull(),
+  customLabel: text("custom_label"), // Used when milestoneType is 'custom'
+  offsetDays: integer("offset_days").notNull().default(0), // Negative = before delivery, Positive = after
+  useBusinessDays: boolean("use_business_days").default(false),
+  color: text("color").default('#3b82f6'), // For waterfall chart display
+  sortOrder: integer("sort_order").default(0),
+  isRequired: boolean("is_required").default(true),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -361,6 +401,17 @@ export const insertCommunicationLogSchema = createInsertSchema(communicationLog)
   senderInitials: z.string().nullable().optional(),
 });
 
+export const insertLeadTimeTemplateSchema = createInsertSchema(leadTimeTemplates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertLeadTimeMilestoneSchema = createInsertSchema(leadTimeMilestones).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -386,6 +437,13 @@ export type InsertCommunicationLog = z.infer<typeof insertCommunicationLogSchema
 export type CommunicationLog = typeof communicationLog.$inferSelect;
 export type InsertCommunicationTemplate = z.infer<typeof insertCommunicationTemplateSchema>;
 export type CommunicationTemplate = typeof communicationTemplates.$inferSelect;
+export type InsertLeadTimeTemplate = z.infer<typeof insertLeadTimeTemplateSchema>;
+export type LeadTimeTemplate = typeof leadTimeTemplates.$inferSelect;
+export type InsertLeadTimeMilestone = z.infer<typeof insertLeadTimeMilestoneSchema>;
+export type LeadTimeMilestone = typeof leadTimeMilestones.$inferSelect;
+
+// Milestone type enum for TypeScript usage
+export type MilestoneType = 'campaign_start' | 'order_deadline' | 'payment_due' | 'final_order_due' | 'production_start' | 'production_complete' | 'delivery_scheduled' | 'delivery_date' | 'followup_due' | 'custom';
 
 // Role and permission types
 export type UserRole = 'admin' | 'ops' | 'driver' | 'customer';

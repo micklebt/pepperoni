@@ -1,7 +1,7 @@
 import { 
   users, organizations, contacts, products, campaigns, 
   orders, orderLineItems, payments, deliveries, feedback, communicationLog,
-  communicationTemplates,
+  communicationTemplates, leadTimeTemplates, leadTimeMilestones,
   type User, type InsertUser,
   type Organization, type InsertOrganization,
   type Contact, type InsertContact,
@@ -13,7 +13,9 @@ import {
   type Delivery, type InsertDelivery,
   type Feedback, type InsertFeedback,
   type CommunicationLog, type InsertCommunicationLog,
-  type CommunicationTemplate, type InsertCommunicationTemplate
+  type CommunicationTemplate, type InsertCommunicationTemplate,
+  type LeadTimeTemplate, type InsertLeadTimeTemplate,
+  type LeadTimeMilestone, type InsertLeadTimeMilestone
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
@@ -113,6 +115,21 @@ export interface IStorage {
   // Users with role filter
   getUsersByRole(role: string): Promise<User[]>;
   updateUser(id: string, user: Partial<InsertUser> & { lastLoginAt?: Date }): Promise<User | undefined>;
+  
+  // Lead Time Templates
+  getLeadTimeTemplates(): Promise<LeadTimeTemplate[]>;
+  getLeadTimeTemplate(id: string): Promise<LeadTimeTemplate | undefined>;
+  getDefaultLeadTimeTemplate(): Promise<LeadTimeTemplate | undefined>;
+  createLeadTimeTemplate(template: InsertLeadTimeTemplate): Promise<LeadTimeTemplate>;
+  updateLeadTimeTemplate(id: string, template: Partial<InsertLeadTimeTemplate>): Promise<LeadTimeTemplate | undefined>;
+  deleteLeadTimeTemplate(id: string): Promise<boolean>;
+  
+  // Lead Time Milestones
+  getMilestonesByTemplate(templateId: string): Promise<LeadTimeMilestone[]>;
+  createLeadTimeMilestone(milestone: InsertLeadTimeMilestone): Promise<LeadTimeMilestone>;
+  updateLeadTimeMilestone(id: string, milestone: Partial<InsertLeadTimeMilestone>): Promise<LeadTimeMilestone | undefined>;
+  deleteLeadTimeMilestone(id: string): Promise<boolean>;
+  deleteMilestonesByTemplate(templateId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -445,6 +462,63 @@ export class DatabaseStorage implements IStorage {
 
   async getUsers(): Promise<User[]> {
     return db.select().from(users);
+  }
+
+  // Lead Time Templates
+  async getLeadTimeTemplates(): Promise<LeadTimeTemplate[]> {
+    return db.select().from(leadTimeTemplates).where(eq(leadTimeTemplates.isActive, true)).orderBy(leadTimeTemplates.name);
+  }
+
+  async getLeadTimeTemplate(id: string): Promise<LeadTimeTemplate | undefined> {
+    const [template] = await db.select().from(leadTimeTemplates).where(eq(leadTimeTemplates.id, id));
+    return template || undefined;
+  }
+
+  async getDefaultLeadTimeTemplate(): Promise<LeadTimeTemplate | undefined> {
+    const [template] = await db.select().from(leadTimeTemplates).where(and(eq(leadTimeTemplates.isDefault, true), eq(leadTimeTemplates.isActive, true)));
+    return template || undefined;
+  }
+
+  async createLeadTimeTemplate(template: InsertLeadTimeTemplate): Promise<LeadTimeTemplate> {
+    const [newTemplate] = await db.insert(leadTimeTemplates).values(template).returning();
+    return newTemplate;
+  }
+
+  async updateLeadTimeTemplate(id: string, template: Partial<InsertLeadTimeTemplate>): Promise<LeadTimeTemplate | undefined> {
+    const [updated] = await db.update(leadTimeTemplates).set({ ...template, updatedAt: new Date() }).where(eq(leadTimeTemplates.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteLeadTimeTemplate(id: string): Promise<boolean> {
+    // First delete all milestones for this template
+    await db.delete(leadTimeMilestones).where(eq(leadTimeMilestones.templateId, id));
+    const result = await db.delete(leadTimeTemplates).where(eq(leadTimeTemplates.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  // Lead Time Milestones
+  async getMilestonesByTemplate(templateId: string): Promise<LeadTimeMilestone[]> {
+    return db.select().from(leadTimeMilestones).where(eq(leadTimeMilestones.templateId, templateId)).orderBy(leadTimeMilestones.sortOrder);
+  }
+
+  async createLeadTimeMilestone(milestone: InsertLeadTimeMilestone): Promise<LeadTimeMilestone> {
+    const [newMilestone] = await db.insert(leadTimeMilestones).values(milestone).returning();
+    return newMilestone;
+  }
+
+  async updateLeadTimeMilestone(id: string, milestone: Partial<InsertLeadTimeMilestone>): Promise<LeadTimeMilestone | undefined> {
+    const [updated] = await db.update(leadTimeMilestones).set(milestone).where(eq(leadTimeMilestones.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteLeadTimeMilestone(id: string): Promise<boolean> {
+    const result = await db.delete(leadTimeMilestones).where(eq(leadTimeMilestones.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async deleteMilestonesByTemplate(templateId: string): Promise<boolean> {
+    const result = await db.delete(leadTimeMilestones).where(eq(leadTimeMilestones.templateId, templateId));
+    return (result.rowCount ?? 0) > 0;
   }
 }
 

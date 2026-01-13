@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { format } from "date-fns";
+import { format, addDays, addBusinessDays } from "date-fns";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,8 +16,10 @@ import {
   MapPin,
   User,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  GitBranch
 } from "lucide-react";
+import TimelineChart, { type TimelineMilestone } from "@/components/TimelineChart";
 
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -271,14 +273,52 @@ function KanbanColumn({
   );
 }
 
+interface LeadTimeMilestoneData {
+  id: string;
+  milestoneType: string;
+  customLabel: string | null;
+  offsetDays: number;
+  useBusinessDays: boolean;
+  color: string;
+  sortOrder: number;
+  isRequired: boolean;
+}
+
+interface LeadTimeTemplateData {
+  id: string;
+  name: string;
+  description: string | null;
+  isDefault: boolean;
+  milestones: LeadTimeMilestoneData[];
+}
+
+const MILESTONE_TYPE_LABELS: Record<string, string> = {
+  campaign_start: "Campaign Start",
+  order_deadline: "Order Deadline",
+  payment_due: "Payment Due",
+  final_order_due: "Final Order Due",
+  production_start: "Production Start",
+  production_complete: "Production Complete",
+  delivery_scheduled: "Delivery Scheduled",
+  delivery_date: "Delivery Date",
+  followup_due: "Follow-up Due",
+  custom: "Custom",
+};
+
 export default function Schedule() {
   const { toast } = useToast();
-  const [view, setView] = useState<"calendar" | "kanban">("calendar");
+  const [view, setView] = useState<"calendar" | "kanban" | "timeline">("calendar");
   const [kanbanType, setKanbanType] = useState<"orders" | "deliveries">("deliveries");
   const [activeItem, setActiveItem] = useState<ScheduleOrder | ScheduleDelivery | null>(null);
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
 
   const { data: scheduleData, isLoading } = useQuery<ScheduleData>({
     queryKey: ["/api/schedule"],
+  });
+
+  const { data: defaultTemplate } = useQuery<LeadTimeTemplateData>({
+    queryKey: ["/api/lead-time-templates/default"],
+    retry: false,
   });
 
   const rescheduleDeliveryMutation = useMutation({
@@ -479,6 +519,15 @@ export default function Schedule() {
             <LayoutGrid className="w-4 h-4 mr-2" />
             Kanban
           </Button>
+          <Button
+            variant={view === "timeline" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setView("timeline")}
+            data-testid="button-view-timeline"
+          >
+            <GitBranch className="w-4 h-4 mr-2" />
+            Timeline
+          </Button>
         </div>
       </div>
 
@@ -508,7 +557,7 @@ export default function Schedule() {
             </CardContent>
           </Card>
         </div>
-      ) : (
+      ) : view === "kanban" ? (
         <div className="flex-1 p-4 overflow-hidden">
           <Tabs value={kanbanType} onValueChange={(v) => setKanbanType(v as "orders" | "deliveries")} className="h-full flex flex-col">
             <TabsList className="mb-4">
@@ -572,7 +621,103 @@ export default function Schedule() {
             </DndContext>
           </Tabs>
         </div>
-      )}
+      ) : view === "timeline" ? (
+        <div className="flex-1 p-4 overflow-auto">
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="md:col-span-1">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Campaigns with Delivery Dates</CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="max-h-[calc(100vh-280px)] overflow-y-auto">
+                    {scheduleData?.orders
+                      .filter(order => order.expectedDeliveryDate)
+                      .map((order) => (
+                        <div
+                          key={order.id}
+                          className={`p-3 border-b cursor-pointer hover-elevate transition-colors ${
+                            selectedCampaignId === order.id ? "bg-accent" : ""
+                          }`}
+                          onClick={() => setSelectedCampaignId(order.id)}
+                          data-testid={`timeline-campaign-${order.id}`}
+                        >
+                          <p className="font-medium text-sm">{order.organizationName}</p>
+                          <p className="text-xs text-muted-foreground">{order.campaignName}</p>
+                          <div className="flex items-center gap-2 mt-1">
+                            <Badge variant="outline" className="text-xs">
+                              {order.orderNumber || "Draft"}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              {order.expectedDeliveryDate
+                                ? format(new Date(order.expectedDeliveryDate), "MMM d, yyyy")
+                                : "No date"}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    {(!scheduleData?.orders.filter(o => o.expectedDeliveryDate).length) && (
+                      <div className="p-4 text-center text-muted-foreground">
+                        No campaigns with delivery dates
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+            <div className="md:col-span-2">
+              {selectedCampaignId && defaultTemplate ? (
+                (() => {
+                  const selectedOrder = scheduleData?.orders.find(o => o.id === selectedCampaignId);
+                  if (!selectedOrder?.expectedDeliveryDate) return null;
+                  
+                  const deliveryDate = new Date(selectedOrder.expectedDeliveryDate);
+                  const milestones: TimelineMilestone[] = defaultTemplate.milestones.map((m) => ({
+                    name: m.milestoneType === "custom" 
+                      ? (m.customLabel || "Custom") 
+                      : (MILESTONE_TYPE_LABELS[m.milestoneType] || m.milestoneType),
+                    date: m.useBusinessDays 
+                      ? addBusinessDays(deliveryDate, m.offsetDays)
+                      : addDays(deliveryDate, m.offsetDays),
+                    offsetDays: m.offsetDays,
+                    color: m.color || "#3b82f6",
+                    isRequired: m.isRequired,
+                  }));
+                  
+                  return (
+                    <TimelineChart
+                      deliveryDate={deliveryDate}
+                      milestones={milestones}
+                      title={`${selectedOrder.organizationName} - ${selectedOrder.campaignName || "Campaign"}`}
+                    />
+                  );
+                })()
+              ) : selectedCampaignId && !defaultTemplate ? (
+                <Card>
+                  <CardContent className="p-8 text-center">
+                    <GitBranch className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                    <p className="text-muted-foreground">
+                      No default lead time template configured.
+                    </p>
+                    <p className="text-sm text-muted-foreground mt-2">
+                      Go to Templates &gt; Lead Time to create a default template.
+                    </p>
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card>
+                  <CardContent className="p-8 text-center">
+                    <GitBranch className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                    <p className="text-muted-foreground">
+                      Select a campaign to view its timeline
+                    </p>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

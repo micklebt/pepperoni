@@ -1693,6 +1693,182 @@ export async function registerRoutes(
     }
   });
 
+  // Lead Time Templates routes
+  app.get("/api/lead-time-templates", async (req: Request, res: Response) => {
+    try {
+      const templates = await storage.getLeadTimeTemplates();
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching lead time templates:", error);
+      res.status(500).json({ error: "Failed to fetch lead time templates" });
+    }
+  });
+
+  app.get("/api/lead-time-templates/default", async (req: Request, res: Response) => {
+    try {
+      const template = await storage.getDefaultLeadTimeTemplate();
+      if (!template) {
+        return res.status(404).json({ error: "No default template found" });
+      }
+      const milestones = await storage.getMilestonesByTemplate(template.id);
+      res.json({ ...template, milestones });
+    } catch (error) {
+      console.error("Error fetching default template:", error);
+      res.status(500).json({ error: "Failed to fetch default template" });
+    }
+  });
+
+  app.get("/api/lead-time-templates/:id", async (req: Request, res: Response) => {
+    try {
+      const template = await storage.getLeadTimeTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      const milestones = await storage.getMilestonesByTemplate(template.id);
+      res.json({ ...template, milestones });
+    } catch (error) {
+      console.error("Error fetching lead time template:", error);
+      res.status(500).json({ error: "Failed to fetch lead time template" });
+    }
+  });
+
+  app.post("/api/lead-time-templates", async (req: Request, res: Response) => {
+    try {
+      const { milestones, ...templateData } = req.body;
+      
+      // If this template is set as default, unset other defaults
+      if (templateData.isDefault) {
+        const existingDefault = await storage.getDefaultLeadTimeTemplate();
+        if (existingDefault) {
+          await storage.updateLeadTimeTemplate(existingDefault.id, { isDefault: false });
+        }
+      }
+      
+      const template = await storage.createLeadTimeTemplate(templateData);
+      
+      // Create milestones if provided
+      if (milestones && Array.isArray(milestones)) {
+        for (const milestone of milestones) {
+          // Ensure color has a valid default value
+          const milestoneData = {
+            ...milestone,
+            templateId: template.id,
+            color: milestone.color || '#3b82f6'
+          };
+          await storage.createLeadTimeMilestone(milestoneData);
+        }
+      }
+      
+      const createdMilestones = await storage.getMilestonesByTemplate(template.id);
+      res.status(201).json({ ...template, milestones: createdMilestones });
+    } catch (error) {
+      console.error("Error creating lead time template:", error);
+      res.status(500).json({ error: "Failed to create lead time template" });
+    }
+  });
+
+  app.put("/api/lead-time-templates/:id", async (req: Request, res: Response) => {
+    try {
+      const { milestones, ...templateData } = req.body;
+      
+      // If this template is set as default, unset other defaults
+      if (templateData.isDefault) {
+        const existingDefault = await storage.getDefaultLeadTimeTemplate();
+        if (existingDefault && existingDefault.id !== req.params.id) {
+          await storage.updateLeadTimeTemplate(existingDefault.id, { isDefault: false });
+        }
+      }
+      
+      const updated = await storage.updateLeadTimeTemplate(req.params.id, templateData);
+      if (!updated) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      
+      // Update milestones if provided (replace all)
+      if (milestones && Array.isArray(milestones)) {
+        await storage.deleteMilestonesByTemplate(req.params.id);
+        for (const milestone of milestones) {
+          // Ensure color has a valid default value
+          const milestoneData = {
+            ...milestone,
+            templateId: req.params.id,
+            color: milestone.color || '#3b82f6'
+          };
+          await storage.createLeadTimeMilestone(milestoneData);
+        }
+      }
+      
+      const updatedMilestones = await storage.getMilestonesByTemplate(req.params.id);
+      res.json({ ...updated, milestones: updatedMilestones });
+    } catch (error) {
+      console.error("Error updating lead time template:", error);
+      res.status(500).json({ error: "Failed to update lead time template" });
+    }
+  });
+
+  app.delete("/api/lead-time-templates/:id", async (req: Request, res: Response) => {
+    try {
+      const deleted = await storage.deleteLeadTimeTemplate(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.json({ success: true, message: "Lead time template deleted" });
+    } catch (error) {
+      console.error("Error deleting lead time template:", error);
+      res.status(500).json({ error: "Failed to delete lead time template" });
+    }
+  });
+
+  // Lead Time Milestones routes
+  app.get("/api/lead-time-templates/:templateId/milestones", async (req: Request, res: Response) => {
+    try {
+      const milestones = await storage.getMilestonesByTemplate(req.params.templateId);
+      res.json(milestones);
+    } catch (error) {
+      console.error("Error fetching milestones:", error);
+      res.status(500).json({ error: "Failed to fetch milestones" });
+    }
+  });
+
+  app.post("/api/lead-time-templates/:templateId/milestones", async (req: Request, res: Response) => {
+    try {
+      const milestone = await storage.createLeadTimeMilestone({
+        ...req.body,
+        templateId: req.params.templateId
+      });
+      res.status(201).json(milestone);
+    } catch (error) {
+      console.error("Error creating milestone:", error);
+      res.status(500).json({ error: "Failed to create milestone" });
+    }
+  });
+
+  app.put("/api/milestones/:id", async (req: Request, res: Response) => {
+    try {
+      const updated = await storage.updateLeadTimeMilestone(req.params.id, req.body);
+      if (!updated) {
+        return res.status(404).json({ error: "Milestone not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating milestone:", error);
+      res.status(500).json({ error: "Failed to update milestone" });
+    }
+  });
+
+  app.delete("/api/milestones/:id", async (req: Request, res: Response) => {
+    try {
+      const deleted = await storage.deleteLeadTimeMilestone(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Milestone not found" });
+      }
+      res.json({ success: true, message: "Milestone deleted" });
+    } catch (error) {
+      console.error("Error deleting milestone:", error);
+      res.status(500).json({ error: "Failed to delete milestone" });
+    }
+  });
+
   // Users routes
   app.get("/api/users", async (req: Request, res: Response) => {
     try {
