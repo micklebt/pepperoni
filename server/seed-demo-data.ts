@@ -7,7 +7,7 @@ import {
 import { sql } from "drizzle-orm";
 
 // Helper functions
-function randomFromArray<T>(arr: T[]): T {
+function randomFromArray<T>(arr: readonly T[] | T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
@@ -222,18 +222,28 @@ export async function seedDemoData() {
   console.log("[seed] Creating campaigns...");
   const campaignStatuses = ["pending", "active", "collecting", "submitted", "production", "scheduled", "delivered", "completed"] as const;
   
+  // Create 120 campaigns spread across 18 months (Jan 2025 to July 2026)
+  // Each campaign gets a unique organization to avoid duplicate organizations on same dates
+  const shuffledOrgs = [...createdOrganizations].sort(() => Math.random() - 0.5);
+  
   for (let i = 0; i < 120; i++) {
-    const org = createdOrganizations[i % createdOrganizations.length];
+    // Use different organization for each campaign to spread data
+    const org = shuffledOrgs[i % shuffledOrgs.length];
     const orgContacts = createdContacts.filter(c => c.orgId === org.id);
     const primaryContact = orgContacts.find(c => true) || orgContacts[0];
     
     if (!primaryContact) continue;
     
-    // Spread campaigns from Jan 2025 to July 2026
-    const campaignStartOffset = Math.floor((i / 120) * 550); // ~18 months spread
+    // Spread campaigns evenly from Jan 2025 to July 2026 (570 days total)
+    // Add randomization to prevent clustering
+    const baseOffset = Math.floor((i / 120) * 570);
+    const randomOffset = randomInt(-7, 7); // Add some variation
+    const campaignStartOffset = Math.max(0, baseOffset + randomOffset);
     const startDate = addDays(new Date("2025-01-01"), campaignStartOffset);
-    const endDate = addDays(startDate, randomInt(14, 45));
-    const deliveryDate = addDays(endDate, randomInt(7, 21));
+    const campaignDuration = randomInt(14, 30); // Shorter, more varied durations
+    const endDate = addDays(startDate, campaignDuration);
+    const deliveryOffset = randomInt(5, 14); // More varied delivery offsets
+    const deliveryDate = addDays(endDate, deliveryOffset);
     
     // Determine status based on delivery date relative to now
     let status: typeof campaignStatuses[number];
@@ -268,23 +278,24 @@ export async function seedDemoData() {
       id: result[0].id, 
       orgId: org.id, 
       contactId: primaryContact.id,
-      deliveryDate: status !== "pending" ? deliveryDate : null
+      deliveryDate: deliveryDate // Always include delivery date for calendar visibility
     });
   }
   console.log(`[seed] Created ${createdCampaigns.length} campaigns`);
   
-  // Create orders for campaigns that are past the pending stage
+  // Create orders for ALL campaigns (including pending ones as draft orders)
+  // This ensures future campaigns appear on the calendar
+  // Only 1 order per campaign to avoid duplicates on the calendar
   console.log("[seed] Creating orders and line items...");
   let orderCounter = 1;
   
   for (const campaign of createdCampaigns) {
     // Get campaign status
     const campaignData = await db.select().from(campaigns).where(sql`id = ${campaign.id}`);
-    if (!campaignData[0] || campaignData[0].status === "pending") continue;
+    if (!campaignData[0]) continue;
     
-    const numOrders = randomInt(1, 3); // 1-3 orders per campaign
-    
-    for (let i = 0; i < numOrders; i++) {
+    // Create exactly 1 order per campaign (no duplicates)
+    {
       const org = createdOrganizations.find(o => o.id === campaign.orgId);
       const state = org?.state || "WV";
       const year = campaign.deliveryDate?.getFullYear() || 2025;
@@ -336,6 +347,8 @@ export async function seedDemoData() {
         orderStatus = randomFromArray(["in_production", "paid", "invoiced"]);
       } else if (campaignStatus === "submitted") {
         orderStatus = randomFromArray(["submitted", "invoiced"]);
+      } else if (campaignStatus === "pending") {
+        orderStatus = "draft"; // Pending campaigns get draft orders
       } else {
         orderStatus = randomFromArray(["draft", "submitted"]);
       }
@@ -378,7 +391,7 @@ export async function seedDemoData() {
   }
   console.log(`[seed] Created ${createdOrders.length} orders with line items`);
   
-  // Create deliveries for orders that are past submitted stage
+  // Create deliveries for all orders (including draft for future calendar visibility)
   console.log("[seed] Creating deliveries...");
   let deliveryCount = 0;
   
@@ -387,7 +400,8 @@ export async function seedDemoData() {
     if (!orderData[0]) continue;
     
     const orderStatus = orderData[0].status;
-    if (orderStatus === "draft" || orderStatus === "submitted") continue;
+    // Skip only submitted orders (they're still being processed, not scheduled yet)
+    if (orderStatus === "submitted") continue;
     
     const campaign = createdCampaigns.find(c => c.id === order.campaignId);
     if (!campaign?.deliveryDate) continue;
@@ -399,6 +413,8 @@ export async function seedDemoData() {
       deliveryStatus = randomFromArray(["delivered", "confirmed"]);
     } else if (orderStatus === "ready") {
       deliveryStatus = randomFromArray(["scheduled", "in_transit"]);
+    } else if (orderStatus === "draft") {
+      deliveryStatus = "scheduled"; // Draft orders get scheduled deliveries for future visibility
     } else {
       deliveryStatus = "scheduled";
     }
