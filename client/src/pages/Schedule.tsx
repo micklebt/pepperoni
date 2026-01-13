@@ -28,6 +28,11 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 import { 
   Calendar as CalendarIcon, 
   LayoutGrid, 
@@ -677,6 +682,109 @@ export default function Schedule() {
                 eventDrop={handleEventDrop}
                 eventClick={handleEventClick}
                 height="calc(100vh - 260px)"
+                eventContent={(eventInfo) => {
+                  const delivery = eventInfo.event.extendedProps.data as ScheduleDelivery;
+                  const statusColor = getStatusCssColor(delivery?.status || "", "delivery");
+                  const statusLabel = getStatusLabel(delivery?.status || "", "delivery");
+                  
+                  return (
+                    <HoverCard openDelay={200} closeDelay={100}>
+                      <HoverCardTrigger asChild>
+                        <div 
+                          className="w-full cursor-pointer"
+                          data-testid={`calendar-event-${delivery?.id}`}
+                        >
+                          <div 
+                            className="px-2 py-1 rounded-md text-white text-xs font-medium truncate"
+                            style={{ backgroundColor: statusColor }}
+                          >
+                            <div className="flex items-center gap-1">
+                              <Truck className="w-3 h-3 flex-shrink-0" />
+                              <span className="truncate">{delivery?.organizationName || "Delivery"}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </HoverCardTrigger>
+                      <HoverCardContent className="w-80 p-4" side="top" align="start">
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h4 className="font-semibold text-sm">{delivery?.organizationName || "Organization"}</h4>
+                            <Badge 
+                              className="text-xs text-white"
+                              style={{ backgroundColor: statusColor }}
+                            >
+                              {statusLabel}
+                            </Badge>
+                          </div>
+                          
+                          {delivery?.campaignName && (
+                            <p className="text-sm text-muted-foreground">{delivery.campaignName}</p>
+                          )}
+                          
+                          <Separator />
+                          
+                          <div className="grid gap-2 text-sm">
+                            {delivery?.orderNumber && (
+                              <div className="flex items-center gap-2">
+                                <Package className="w-4 h-4 text-muted-foreground" />
+                                <span>Order: {delivery.orderNumber}</span>
+                              </div>
+                            )}
+                            
+                            {delivery?.orderTotal && (
+                              <div className="flex items-center gap-2">
+                                <FileText className="w-4 h-4 text-muted-foreground" />
+                                <span>Total: ${parseFloat(delivery.orderTotal).toFixed(2)}</span>
+                              </div>
+                            )}
+                            
+                            {delivery?.scheduledDate && (
+                              <div className="flex items-center gap-2">
+                                <CalendarDays className="w-4 h-4 text-muted-foreground" />
+                                <span>{format(new Date(delivery.scheduledDate), "EEEE, MMM d, yyyy")}</span>
+                              </div>
+                            )}
+                            
+                            {delivery?.scheduledTimeWindow && (
+                              <div className="flex items-center gap-2">
+                                <Clock className="w-4 h-4 text-muted-foreground" />
+                                <span>{delivery.scheduledTimeWindow}</span>
+                              </div>
+                            )}
+                            
+                            {(delivery?.deliveryCity || delivery?.deliveryState) && (
+                              <div className="flex items-center gap-2">
+                                <MapPin className="w-4 h-4 text-muted-foreground" />
+                                <span>
+                                  {[delivery.deliveryAddress, delivery.deliveryCity, delivery.deliveryState]
+                                    .filter(Boolean)
+                                    .join(", ")}
+                                </span>
+                              </div>
+                            )}
+                            
+                            {delivery?.driverName && (
+                              <div className="flex items-center gap-2">
+                                <User className="w-4 h-4 text-muted-foreground" />
+                                <span>{delivery.driverName}</span>
+                                {delivery.driverPhone && (
+                                  <span className="text-muted-foreground">({delivery.driverPhone})</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          
+                          {delivery?.notes && (
+                            <>
+                              <Separator />
+                              <p className="text-xs text-muted-foreground">{delivery.notes}</p>
+                            </>
+                          )}
+                        </div>
+                      </HoverCardContent>
+                    </HoverCard>
+                  );
+                }}
                 eventDidMount={(info) => {
                   // Add right-click context menu handler
                   info.el.addEventListener("contextmenu", (e) => {
@@ -687,6 +795,9 @@ export default function Schedule() {
                     setContextMenuPosition({ x: e.clientX, y: e.clientY });
                     setContextMenuOpen(true);
                   });
+                  // Remove default background styling from FullCalendar
+                  info.el.style.background = "transparent";
+                  info.el.style.border = "none";
                 }}
               />
             </CardContent>
