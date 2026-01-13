@@ -69,8 +69,19 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 - New `/schedule` route for managing production and delivery timelines
 - **Calendar View**: FullCalendar integration with drag-and-drop date rescheduling
 - **Kanban View**: @dnd-kit powered drag-and-drop status changes across columns
+- **Timeline View**: Waterfall chart visualization of campaign milestones relative to delivery date
 - Status-based color coding for orders and deliveries
 - Accessible to Admin and Ops roles only
+
+### Lead Time Templates
+- New "Lead Time" tab on Templates page for managing milestone schedules
+- **Template Management**: Create/edit/delete lead time templates with custom names
+- **Milestone Rules**: Define milestone types with offset days (negative = before delivery, positive = after)
+- **Milestone Types**: campaign_start, order_deadline, payment_due, final_order_due, production_start, production_complete, delivery_scheduled, delivery_date, followup_due, custom
+- **Business Day Support**: Each milestone can use calendar days or business days for offset calculation
+- **Color Coding**: Custom colors per milestone for visual distinction in timeline chart
+- **Timeline Visualization**: TimelineChart component using Recharts shows waterfall/Gantt style chart
+- Computes milestone dates dynamically from campaign delivery date and template offsets
 
 ### Pipeline Dashboard Enhancement
 - Added interactive pipeline dashboard with drill-down capabilities
@@ -81,12 +92,13 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 ### Key Components
 - `AuthContext`: Authentication state provider
 - `ProtectedRoute`: Route protection by role
-- `Templates.tsx`: Communication template management page
+- `Templates.tsx`: Communication template management page with Lead Time tab
 - `Login.tsx`: Login page with branded design
 - `EntityDetailDrawer`: Slide-out drawer for viewing entity details with related data
 - `EntityContextMenu`: Right-click menu with status changes and actions
 - `EntityFormDialog`: Modal forms for creating/editing contacts, campaigns, organizations
 - `DeleteConfirmDialog`: Confirmation dialog for delete operations
+- `TimelineChart.tsx`: Recharts-based waterfall/Gantt chart for milestone visualization
 
 ### API Endpoints
 - `POST /api/auth/login`: User authentication
@@ -100,6 +112,10 @@ This is a fundraising workflow management application for Pepperoni Rollers, a f
 - `GET /api/orders/campaign/:campaignId`: Get orders for a campaign
 - `GET /api/orders/:id/details`: Get order with line items
 - `GET /api/schedule`: Get all orders and deliveries with campaign/organization data for schedule views
+- `GET /api/lead-time-templates`: Get all lead time templates with milestones
+- `POST /api/lead-time-templates`: Create lead time template with milestones
+- `PUT /api/lead-time-templates/:id`: Update lead time template and milestones
+- `DELETE /api/lead-time-templates/:id`: Delete lead time template and milestones
 - Full CRUD for templates, organizations, contacts, campaigns, orders, deliveries, feedback, communications
 
 ### Card Layout (Updated January 2026)

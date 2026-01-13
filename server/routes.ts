@@ -1697,7 +1697,14 @@ export async function registerRoutes(
   app.get("/api/lead-time-templates", async (req: Request, res: Response) => {
     try {
       const templates = await storage.getLeadTimeTemplates();
-      res.json(templates);
+      // Include milestones for each template
+      const templatesWithMilestones = await Promise.all(
+        templates.map(async (template) => {
+          const milestones = await storage.getMilestonesByTemplate(template.id);
+          return { ...template, milestones };
+        })
+      );
+      res.json(templatesWithMilestones);
     } catch (error) {
       console.error("Error fetching lead time templates:", error);
       res.status(500).json({ error: "Failed to fetch lead time templates" });

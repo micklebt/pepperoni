@@ -316,10 +316,13 @@ export default function Schedule() {
     queryKey: ["/api/schedule"],
   });
 
-  const { data: defaultTemplate } = useQuery<LeadTimeTemplateData>({
-    queryKey: ["/api/lead-time-templates/default"],
+  const { data: allTemplates } = useQuery<LeadTimeTemplateData[]>({
+    queryKey: ["/api/lead-time-templates"],
     retry: false,
   });
+  
+  // Use default template if exists, otherwise fall back to first available template
+  const activeTemplate = allTemplates?.find(t => t.isDefault) || allTemplates?.[0];
 
   const rescheduleDeliveryMutation = useMutation({
     mutationFn: async ({ id, scheduledDate }: { id: string; scheduledDate: string }) => {
@@ -666,13 +669,13 @@ export default function Schedule() {
               </Card>
             </div>
             <div className="md:col-span-2">
-              {selectedCampaignId && defaultTemplate ? (
+              {selectedCampaignId && activeTemplate ? (
                 (() => {
                   const selectedOrder = scheduleData?.orders.find(o => o.id === selectedCampaignId);
                   if (!selectedOrder?.expectedDeliveryDate) return null;
                   
                   const deliveryDate = new Date(selectedOrder.expectedDeliveryDate);
-                  const milestones: TimelineMilestone[] = defaultTemplate.milestones.map((m) => ({
+                  const milestones: TimelineMilestone[] = activeTemplate.milestones.map((m) => ({
                     name: m.milestoneType === "custom" 
                       ? (m.customLabel || "Custom") 
                       : (MILESTONE_TYPE_LABELS[m.milestoneType] || m.milestoneType),
@@ -692,7 +695,7 @@ export default function Schedule() {
                     />
                   );
                 })()
-              ) : selectedCampaignId && !defaultTemplate ? (
+              ) : selectedCampaignId && !activeTemplate ? (
                 <Card>
                   <CardContent className="p-8 text-center">
                     <GitBranch className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
