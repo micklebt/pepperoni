@@ -206,16 +206,18 @@ export function UnifiedTimeline() {
   }, [dateRange.start, dayWidth, today, scrollToToday]);
 
   const dateHeaders = useMemo(() => {
-    const headers: { date: Date; label: string; isToday: boolean; isWeekStart: boolean }[] = [];
+    const headers: { date: Date; label: string; isToday: boolean; isWeekStart: boolean; isFirstOfMonth: boolean }[] = [];
     for (let i = 0; i < totalDays; i++) {
       const date = addDays(dateRange.start, i);
       const isToday = differenceInDays(date, today) === 0;
       const isWeekStart = date.getDay() === 0;
+      const isFirstOfMonth = date.getDate() === 1;
       headers.push({
         date,
         label: format(date, "d"),
         isToday,
         isWeekStart,
+        isFirstOfMonth,
       });
     }
     return headers;
@@ -415,112 +417,136 @@ export function UnifiedTimeline() {
             >
               Campaigns
             </div>
-            <div className="overflow-hidden">
-              {campaigns.map((campaign, index) => (
-                <div
-                  key={campaign.id}
-                  className={`flex items-center gap-2 px-3 border-b cursor-pointer hover-elevate ${
-                    index % 2 === 0 ? "bg-background" : "bg-muted/20"
-                  }`}
-                  style={{ height: ROW_HEIGHT }}
-                  onClick={() => handleCampaignClick(campaign)}
-                  data-testid={`campaign-row-${campaign.id}`}
-                >
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6 flex-shrink-0"
-                    onClick={(e) => { e.stopPropagation(); handleCampaignClick(campaign); }}
-                    data-testid={`button-drill-down-${campaign.id}`}
-                  >
-                    <Info className="w-3.5 h-3.5" />
-                  </Button>
-                  <div className="flex-1 min-w-0">
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <p className="font-medium text-sm truncate cursor-pointer">
-                          {campaign.organizationName}
-                        </p>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p>{campaign.organizationName}</p>
-                        <p className="text-xs text-muted-foreground">{campaign.name}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                    <p className="text-xs text-muted-foreground truncate">
-                      {campaign.name}
-                    </p>
-                  </div>
-                  <Badge
-                    variant="secondary"
-                    className="text-xs flex-shrink-0"
-                    style={{ 
-                      backgroundColor: getStatusColor(campaign.status) + "20",
-                      color: getStatusColor(campaign.status),
-                    }}
-                  >
-                    {campaign.status}
-                  </Badge>
-                </div>
-              ))}
-            </div>
           </div>
-
           <div 
             className="flex-1 overflow-x-auto" 
             ref={scrollRef}
             style={{ scrollBehavior: "smooth" }}
           >
+            <div style={{ width: totalDays * dayWidth }}>
+              <div className="flex border-b">
+                {monthHeaders.map((month, index) => (
+                  <div
+                    key={index}
+                    className="border-r bg-muted/50 flex items-center justify-center font-medium text-sm"
+                    style={{ 
+                      width: month.width * dayWidth,
+                      height: 32,
+                    }}
+                  >
+                    {month.label}
+                  </div>
+                ))}
+              </div>
+              <div className="flex border-b">
+                {dateHeaders.map((header, index) => (
+                  <div
+                    key={index}
+                    className={`flex items-center justify-center text-xs border-r ${
+                      header.isToday 
+                        ? "bg-primary text-primary-foreground font-bold" 
+                        : header.isWeekStart 
+                          ? "bg-muted/50" 
+                          : ""
+                    }`}
+                    style={{ 
+                      width: dayWidth,
+                      height: HEADER_HEIGHT - 32,
+                    }}
+                  >
+                    <div className="flex flex-col items-center">
+                      <span className={`text-[10px] ${header.isToday ? "text-primary-foreground" : "text-muted-foreground"}`}>
+                        {format(header.date, "EEE")}
+                      </span>
+                      <span 
+                        className={`${
+                          header.isToday 
+                            ? "" 
+                            : header.isFirstOfMonth 
+                              ? "text-primary font-bold" 
+                              : "text-foreground"
+                        }`}
+                      >
+                        {header.label}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div 
+          className="flex overflow-y-auto" 
+          style={{ maxHeight: "calc(100vh - 360px)" }}
+          data-testid="timeline-scroll-area"
+        >
+          <div 
+            className="flex-shrink-0 border-r bg-muted/30"
+            style={{ width: CAMPAIGN_LABEL_WIDTH }}
+          >
+            {campaigns.map((campaign, index) => (
+              <div
+                key={campaign.id}
+                className={`flex items-center gap-2 px-3 border-b cursor-pointer hover-elevate ${
+                  index % 2 === 0 ? "bg-background" : "bg-muted/20"
+                }`}
+                style={{ height: ROW_HEIGHT }}
+                onClick={() => handleCampaignClick(campaign)}
+                data-testid={`campaign-row-${campaign.id}`}
+              >
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 flex-shrink-0"
+                  onClick={(e) => { e.stopPropagation(); handleCampaignClick(campaign); }}
+                  data-testid={`button-drill-down-${campaign.id}`}
+                >
+                  <Info className="w-3.5 h-3.5" />
+                </Button>
+                <div className="flex-1 min-w-0">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <p className="font-medium text-sm truncate cursor-pointer">
+                        {campaign.organizationName}
+                      </p>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>{campaign.organizationName}</p>
+                      <p className="text-xs text-muted-foreground">{campaign.name}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {campaign.name}
+                  </p>
+                </div>
+                <Badge
+                  variant="secondary"
+                  className="text-xs flex-shrink-0"
+                  style={{ 
+                    backgroundColor: getStatusColor(campaign.status) + "20",
+                    color: getStatusColor(campaign.status),
+                  }}
+                >
+                  {campaign.status}
+                </Badge>
+              </div>
+            ))}
+          </div>
+
+          <div 
+            className="flex-1 overflow-x-auto"
+            onScroll={(e) => {
+              if (scrollRef.current) {
+                scrollRef.current.scrollLeft = (e.target as HTMLDivElement).scrollLeft;
+              }
+            }}
+          >
             <div 
               className="relative"
               style={{ width: totalDays * dayWidth }}
             >
-              <div 
-                className="sticky top-0 bg-background z-10 border-b"
-                style={{ height: HEADER_HEIGHT }}
-              >
-                <div className="flex border-b">
-                  {monthHeaders.map((month, index) => (
-                    <div
-                      key={index}
-                      className="border-r bg-muted/50 flex items-center justify-center font-medium text-sm"
-                      style={{ 
-                        width: month.width * dayWidth,
-                        height: 32,
-                      }}
-                    >
-                      {month.label}
-                    </div>
-                  ))}
-                </div>
-                <div className="flex">
-                  {dateHeaders.map((header, index) => (
-                    <div
-                      key={index}
-                      className={`flex items-center justify-center text-xs border-r ${
-                        header.isToday 
-                          ? "bg-primary text-primary-foreground font-bold" 
-                          : header.isWeekStart 
-                            ? "bg-muted/50" 
-                            : ""
-                      }`}
-                      style={{ 
-                        width: dayWidth,
-                        height: HEADER_HEIGHT - 32,
-                      }}
-                    >
-                      <div className="flex flex-col items-center">
-                        <span className="text-[10px] text-muted-foreground">
-                          {format(header.date, "EEE")}
-                        </span>
-                        <span>{header.label}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="relative">
                 <div
                   className="absolute top-0 bottom-0 w-0.5 bg-red-500 z-20"
                   style={{ 
@@ -644,7 +670,6 @@ export function UnifiedTimeline() {
               </div>
             </div>
           </div>
-        </div>
 
         <div className="flex items-center gap-6 p-4 border-t bg-muted/30 flex-wrap">
           <span className="text-sm font-medium">Legend:</span>
