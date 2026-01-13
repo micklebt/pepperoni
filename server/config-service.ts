@@ -1,13 +1,11 @@
 import * as fs from "fs";
 import * as path from "path";
-import { fileURLToPath } from "url";
 import * as yaml from "yaml";
 import { appConfigSchema, type AppConfig } from "@shared/config";
 import { ZodError } from "zod";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const CONFIG_FILE_PATH = path.join(__dirname, "config", "app-config.yaml");
+// Use process.cwd() for compatibility with both ESM and CJS builds
+const CONFIG_FILE_PATH = path.join(process.cwd(), "server", "config", "app-config.yaml");
 
 class ConfigService {
   private config: AppConfig | null = null;
