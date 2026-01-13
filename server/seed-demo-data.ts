@@ -408,14 +408,13 @@ export async function seedDemoData() {
     
     const org = createdOrganizations.find(o => o.id === campaign.orgId);
     
+    // Most deliveries should be "scheduled" so users can practice adjusting the delivery schedule
+    // Only ~20% of past delivered orders will show as delivered/confirmed
     let deliveryStatus: "scheduled" | "in_transit" | "delivered" | "confirmed";
-    if (orderStatus === "delivered") {
+    if (orderStatus === "delivered" && Math.random() < 0.2) {
       deliveryStatus = randomFromArray(["delivered", "confirmed"]);
-    } else if (orderStatus === "ready") {
-      deliveryStatus = randomFromArray(["scheduled", "in_transit"]);
-    } else if (orderStatus === "draft") {
-      deliveryStatus = "scheduled"; // Draft orders get scheduled deliveries for future visibility
     } else {
+      // 80%+ of all deliveries are "scheduled" for calendar adjustment practice
       deliveryStatus = "scheduled";
     }
     
