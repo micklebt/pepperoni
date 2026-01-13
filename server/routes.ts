@@ -20,6 +20,23 @@ function verifyPassword(password: string, hashedPassword: string): boolean {
   return hashPassword(password) === hashedPassword;
 }
 
+// Helper function to format milestone type as readable label
+function formatMilestoneType(type: string): string {
+  const labels: Record<string, string> = {
+    campaign_start: "Campaign Start",
+    order_deadline: "Order Deadline",
+    payment_due: "Payment Due",
+    final_order_due: "Final Order Due",
+    production_start: "Production Start",
+    production_complete: "Production Complete",
+    delivery_scheduled: "Delivery Scheduled",
+    delivery_date: "Delivery Date",
+    followup_due: "Follow-up Due",
+    custom: "Custom",
+  };
+  return labels[type] || type;
+}
+
 const loginSchema = z.object({
   username: z.string().min(1, "Username is required"),
   password: z.string().min(1, "Password is required"),
@@ -2320,6 +2337,89 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error updating delivery status:", error);
       res.status(500).json({ error: "Failed to update delivery status" });
+    }
+  });
+
+  // Unified Timeline API - returns all campaigns with computed milestone dates
+  app.get("/api/timeline/campaigns", async (req: Request, res: Response) => {
+    try {
+      // Get all active campaigns with delivery dates
+      const allCampaigns = await db.select({
+        id: campaigns.id,
+        name: campaigns.name,
+        status: campaigns.status,
+        startDate: campaigns.startDate,
+        endDate: campaigns.endDate,
+        expectedDeliveryDate: campaigns.expectedDeliveryDate,
+        organizationId: campaigns.organizationId,
+        organizationName: organizations.name,
+        contactId: campaigns.contactId,
+      })
+      .from(campaigns)
+      .leftJoin(organizations, eq(campaigns.organizationId, organizations.id))
+      .where(ne(campaigns.status, 'completed'));
+      
+      // Get the default lead time template with milestones
+      const defaultTemplate = await storage.getDefaultLeadTimeTemplate();
+      let templateMilestones: any[] = [];
+      
+      if (defaultTemplate) {
+        templateMilestones = await storage.getMilestonesByTemplate(defaultTemplate.id);
+      }
+      
+      // Compute absolute milestone dates for each campaign
+      const campaignsWithMilestones = allCampaigns
+        .filter(campaign => campaign.expectedDeliveryDate) // Only campaigns with delivery dates
+        .map(campaign => {
+          const deliveryDate = new Date(campaign.expectedDeliveryDate!);
+          
+          // Compute absolute dates for each milestone
+          const milestones = templateMilestones.map(milestone => {
+            const milestoneDate = new Date(deliveryDate);
+            milestoneDate.setDate(milestoneDate.getDate() + milestone.offsetDays);
+            
+            return {
+              id: milestone.id,
+              type: milestone.milestoneType,
+              label: milestone.customLabel || formatMilestoneType(milestone.milestoneType),
+              date: milestoneDate.toISOString(),
+              offsetDays: milestone.offsetDays,
+              color: milestone.color,
+              isRequired: milestone.isRequired,
+            };
+          });
+          
+          // Add delivery date as a milestone
+          milestones.push({
+            id: `delivery-${campaign.id}`,
+            type: 'delivery_date',
+            label: 'Delivery Date',
+            date: deliveryDate.toISOString(),
+            offsetDays: 0,
+            color: '#dc2626', // Red for delivery
+            isRequired: true,
+          });
+          
+          // Sort milestones by date
+          milestones.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+          
+          return {
+            id: campaign.id,
+            name: campaign.name,
+            status: campaign.status,
+            organizationName: campaign.organizationName,
+            deliveryDate: campaign.expectedDeliveryDate,
+            milestones,
+          };
+        });
+      
+      res.json({
+        campaigns: campaignsWithMilestones,
+        today: new Date().toISOString(),
+      });
+    } catch (error) {
+      console.error("Error fetching timeline campaigns:", error);
+      res.status(500).json({ error: "Failed to fetch timeline data" });
     }
   });
 
