@@ -306,31 +306,18 @@ export async function registerRoutes(
         return;
       }
       
-      // Products exist but with wrong IDs - need to fix by deleting old and inserting correct ones
-      // First, check if any order_line_items reference the old product IDs
-      const oldProductIds = existingProducts.map(p => p.id).filter(id => !id.startsWith('prod-'));
-      
-      if (oldProductIds.length > 0) {
-        // Delete the old products (they have wrong IDs)
-        for (const oldId of oldProductIds) {
-          await db.delete(products).where(eq(products.id, oldId));
-        }
-        console.log(`[health] Deleted ${oldProductIds.length} products with incorrect IDs`);
-      }
-      
-      // Now insert the correct products
+      // Products exist but with wrong IDs - add the correct ones with unique SKUs
+      // Keep old products for backwards compatibility with existing orders
       const requiredProducts = [
-        { id: "prod-1", name: "Classic Pepperoni Roll", description: "Our signature recipe", sku: "PPR-001", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
-        { id: "prod-2", name: "Cheese Lovers Roll", description: "Extra mozzarella", sku: "PPR-002", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
-        { id: "prod-3", name: "Spicy Jalapeño Roll", description: "With jalapeño kick", sku: "PPR-003", unitPrice: "4.00", fundraiserPrice: "4.00", isActive: true },
-        { id: "prod-4", name: "Supreme Roll", description: "Loaded with toppings", sku: "PPR-004", unitPrice: "4.50", fundraiserPrice: "4.50", isActive: true },
-        { id: "prod-5", name: "Party Pack (12 rolls)", description: "Perfect for gatherings", sku: "PPR-PP12", unitPrice: "36.00", fundraiserPrice: "36.00", isActive: true },
+        { id: "prod-1", name: "Classic Pepperoni Roll", description: "Our signature recipe", sku: "PPR-001-NEW", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
+        { id: "prod-2", name: "Cheese Lovers Roll", description: "Extra mozzarella", sku: "PPR-002-NEW", unitPrice: "3.50", fundraiserPrice: "3.50", isActive: true },
+        { id: "prod-3", name: "Spicy Jalapeño Roll", description: "With jalapeño kick", sku: "PPR-003-NEW", unitPrice: "4.00", fundraiserPrice: "4.00", isActive: true },
+        { id: "prod-4", name: "Supreme Roll", description: "Loaded with toppings", sku: "PPR-004-NEW", unitPrice: "4.50", fundraiserPrice: "4.50", isActive: true },
+        { id: "prod-5", name: "Party Pack (12 rolls)", description: "Perfect for gatherings", sku: "PPR-PP12-NEW", unitPrice: "36.00", fundraiserPrice: "36.00", isActive: true },
       ];
       
-      // Check which are still missing after deletion
-      const currentProducts = await db.select({ id: products.id }).from(products);
-      const currentIds = new Set(currentProducts.map(p => p.id));
-      const missingProducts = requiredProducts.filter(p => !currentIds.has(p.id));
+      // Only add products that don't already exist
+      const missingProducts = requiredProducts.filter(p => !existingIds.has(p.id));
       
       if (missingProducts.length > 0) {
         await db.insert(products).values(missingProducts);
@@ -340,7 +327,8 @@ export async function registerRoutes(
       const updatedProducts = await db.select({ id: products.id, name: products.name }).from(products);
       res.json({ 
         status: "fixed", 
-        message: `Fixed product IDs - deleted ${oldProductIds.length} with wrong IDs, added ${missingProducts.length} with correct IDs`,
+        message: `Added ${missingProducts.length} missing products (prod-1 through prod-5). Old products kept for existing orders.`,
+        addedProducts: missingProducts.map(p => p.id),
         products: updatedProducts 
       });
     } catch (error: any) {
