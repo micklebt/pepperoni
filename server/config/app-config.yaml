@@ -1,0 +1,218 @@
+# Pepperoni Rollers Application Configuration
+# This file contains business rules, tax rates, product info, and other settings
+# Last updated: 2026-01-13
+
+version: "1.0.0"
+
+# Company branding and contact information
+branding:
+  companyName: "Pepperoni Rollers"
+  tagline: "Delicious Fundraising Made Easy"
+  supportEmail: "support@pepperonirollers.com"
+  supportPhone: "(304) 555-0100"
+  websiteUrl: "https://pepperonirollers.com"
+
+# State tax rules
+# rate is expressed as decimal (0.075 = 7.5%)
+# isRequired: true means tax must be collected, false means optional
+taxes:
+  defaultTaxExempt: true
+  rules:
+    - stateCode: "WV"
+      stateName: "West Virginia"
+      rate: 0.075
+      isRequired: true
+      description: "West Virginia state sales tax (required)"
+    - stateCode: "OH"
+      stateName: "Ohio"
+      rate: 0.065
+      isRequired: false
+      description: "Ohio state sales tax (optional)"
+    - stateCode: "PA"
+      stateName: "Pennsylvania"
+      rate: 0.06
+      isRequired: false
+      description: "Pennsylvania state sales tax (optional)"
+    - stateCode: "MD"
+      stateName: "Maryland"
+      rate: 0.06
+      isRequired: false
+      description: "Maryland state sales tax (optional)"
+    - stateCode: "VA"
+      stateName: "Virginia"
+      rate: 0.053
+      isRequired: false
+      description: "Virginia state sales tax (optional)"
+
+# Product catalog
+# pricePerUnit is the selling price, costPerUnit is what we pay
+products:
+  - id: "pepperoni-roll-standard"
+    name: "Pepperoni Roll (Standard)"
+    pricePerUnit: 2.00
+    costPerUnit: 1.20
+    unitsPerCase: 12
+    description: "Classic pepperoni roll with mozzarella cheese"
+    isActive: true
+  - id: "pepperoni-roll-jumbo"
+    name: "Pepperoni Roll (Jumbo)"
+    pricePerUnit: 3.50
+    costPerUnit: 2.10
+    unitsPerCase: 8
+    description: "Extra-large pepperoni roll with double filling"
+    isActive: true
+  - id: "cheese-roll"
+    name: "Cheese Roll"
+    pricePerUnit: 1.75
+    costPerUnit: 1.05
+    unitsPerCase: 12
+    description: "Mozzarella cheese roll (no pepperoni)"
+    isActive: true
+  - id: "pepperoni-roll-spicy"
+    name: "Pepperoni Roll (Spicy)"
+    pricePerUnit: 2.25
+    costPerUnit: 1.35
+    unitsPerCase: 12
+    description: "Pepperoni roll with jalapeños and pepper jack"
+    isActive: true
+  - id: "combo-pack"
+    name: "Combo Pack"
+    pricePerUnit: 5.00
+    costPerUnit: 3.00
+    unitsPerCase: 6
+    description: "Assorted pack with 2 of each variety"
+    isActive: true
+
+# Business rules for orders and payments
+businessRules:
+  profitMarginPercent: 40
+  minimumOrderAmount: 50
+  maximumOrderAmount: 10000
+  defaultDeliveryLeadDays: 14
+  orderDeadlineLeadDays: 7
+  paymentTermsDays: 30
+  allowPartialPayments: true
+  requireSignatureOnDelivery: false
+
+# Delivery fee settings
+deliveryFees:
+  defaultTripFee: 25.00
+  mileageRatePerMile: 0.58
+  freeDeliveryThreshold: 500
+
+# Communication settings
+communication:
+  senderName: "Pepperoni Rollers"
+  senderEmail: "noreply@pepperonirollers.com"
+  enableEmailNotifications: true
+  enableSmsNotifications: false
+  reminderDaysBeforeDeadline: 3
+  followUpDaysAfterDelivery: 7
+
+# Workflow status definitions
+# color should be a valid hex color code
+workflow:
+  leadStatuses:
+    - id: "new"
+      label: "New Lead"
+      color: "#94a3b8"
+      order: 1
+      isTerminal: false
+    - id: "contacted"
+      label: "Contacted"
+      color: "#3b82f6"
+      order: 2
+      isTerminal: false
+    - id: "qualified"
+      label: "Qualified"
+      color: "#8b5cf6"
+      order: 3
+      isTerminal: false
+    - id: "proposal"
+      label: "Proposal Sent"
+      color: "#f59e0b"
+      order: 4
+      isTerminal: false
+    - id: "converted"
+      label: "Converted"
+      color: "#22c55e"
+      order: 5
+      isTerminal: true
+    - id: "lost"
+      label: "Lost"
+      color: "#ef4444"
+      order: 6
+      isTerminal: true
+
+  campaignStatuses:
+    - id: "pending"
+      label: "Pending"
+      color: "#94a3b8"
+      order: 1
+      isTerminal: false
+    - id: "active"
+      label: "Active"
+      color: "#3b82f6"
+      order: 2
+      isTerminal: false
+    - id: "collecting"
+      label: "Collecting Orders"
+      color: "#8b5cf6"
+      order: 3
+      isTerminal: false
+    - id: "submitted"
+      label: "Orders Submitted"
+      color: "#f59e0b"
+      order: 4
+      isTerminal: false
+    - id: "production"
+      label: "In Production"
+      color: "#f97316"
+      order: 5
+      isTerminal: false
+    - id: "scheduled"
+      label: "Delivery Scheduled"
+      color: "#06b6d4"
+      order: 6
+      isTerminal: false
+    - id: "delivered"
+      label: "Delivered"
+      color: "#22c55e"
+      order: 7
+      isTerminal: false
+    - id: "completed"
+      label: "Completed"
+      color: "#10b981"
+      order: 8
+      isTerminal: true
+
+  orderStatuses:
+    - id: "draft"
+      label: "Draft"
+      color: "#94a3b8"
+    - id: "submitted"
+      label: "Submitted"
+      color: "#3b82f6"
+    - id: "confirmed"
+      label: "Confirmed"
+      color: "#22c55e"
+    - id: "cancelled"
+      label: "Cancelled"
+      color: "#ef4444"
+
+  deliveryStatuses:
+    - id: "pending"
+      label: "Pending"
+      color: "#94a3b8"
+    - id: "scheduled"
+      label: "Scheduled"
+      color: "#3b82f6"
+    - id: "in_transit"
+      label: "In Transit"
+      color: "#f59e0b"
+    - id: "delivered"
+      label: "Delivered"
+      color: "#22c55e"
+    - id: "failed"
+      label: "Failed"
+      color: "#ef4444"
