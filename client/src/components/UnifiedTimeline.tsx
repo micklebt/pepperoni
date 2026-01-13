@@ -269,11 +269,9 @@ export function UnifiedTimeline() {
   };
 
   const handleScrollToToday = () => {
-    if (scrollRef.current) {
-      const daysFromStart = differenceInDays(today, dateRange.start);
-      const scrollPosition = Math.max(0, (daysFromStart * dayWidth) - 200);
-      scrollRef.current.scrollTo({ left: scrollPosition, behavior: "smooth" });
-    }
+    // Reset viewDate to today so the date range includes today
+    setViewDate(today);
+    setScrollToToday(true);
   };
 
   const todayPosition = useMemo(() => {
