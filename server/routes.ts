@@ -2552,6 +2552,125 @@ export async function registerRoutes(
     }
   });
 
+  // GitHub integration endpoints
+  app.get("/api/github/user", async (req: Request, res: Response) => {
+    try {
+      const { getGitHubUser } = await import("./github-client");
+      const user = await getGitHubUser();
+      res.json(user);
+    } catch (error: any) {
+      console.error("Error fetching GitHub user:", error);
+      if (error.message === 'GitHub not connected') {
+        res.status(401).json({ error: "GitHub not connected", connected: false });
+      } else {
+        res.status(500).json({ error: "Failed to fetch GitHub user" });
+      }
+    }
+  });
+
+  app.get("/api/github/repos", async (req: Request, res: Response) => {
+    try {
+      const { listRepositories } = await import("./github-client");
+      const repos = await listRepositories();
+      res.json(repos);
+    } catch (error: any) {
+      console.error("Error fetching GitHub repos:", error);
+      res.status(500).json({ error: "Failed to fetch repositories" });
+    }
+  });
+
+  app.post("/api/github/repos", async (req: Request, res: Response) => {
+    try {
+      const { name, description, isPrivate } = req.body;
+      if (!name) {
+        return res.status(400).json({ error: "Repository name is required" });
+      }
+      const { createRepository } = await import("./github-client");
+      const repo = await createRepository(name, description, isPrivate !== false);
+      res.json(repo);
+    } catch (error: any) {
+      console.error("Error creating GitHub repo:", error);
+      res.status(500).json({ error: error.message || "Failed to create repository" });
+    }
+  });
+
+  app.post("/api/github/push", async (req: Request, res: Response) => {
+    try {
+      const { repoName, createNew, isPrivate, description } = req.body;
+      const { getGitHubUser, createRepository, repositoryExists } = await import("./github-client");
+      const { exec } = await import("child_process");
+      const { promisify } = await import("util");
+      const execAsync = promisify(exec);
+      
+      const user = await getGitHubUser();
+      const username = user.login;
+      
+      let targetRepo = repoName || "pepperoni-rollers-fundraising";
+      
+      // Create repo if requested
+      if (createNew) {
+        const exists = await repositoryExists(username, targetRepo);
+        if (!exists) {
+          await createRepository(targetRepo, description || "Pepperoni Rollers Fundraising Management System", isPrivate !== false);
+        }
+      }
+      
+      // Get access token for git operations
+      const { getGitHubClient } = await import("./github-client");
+      const octokit = await getGitHubClient();
+      const { data: tokenData } = await octokit.request('GET /user');
+      
+      // Configure git and push
+      const repoUrl = `https://github.com/${username}/${targetRepo}.git`;
+      
+      try {
+        // Check if git is initialized
+        await execAsync("git rev-parse --git-dir");
+      } catch {
+        // Initialize git if not already
+        await execAsync("git init");
+      }
+      
+      // Add all files and commit
+      await execAsync("git add -A");
+      try {
+        await execAsync('git commit -m "Save from Replit"');
+      } catch {
+        // No changes to commit is fine
+      }
+      
+      // Set remote and push
+      try {
+        await execAsync(`git remote remove origin`);
+      } catch {
+        // Remote may not exist
+      }
+      await execAsync(`git remote add origin ${repoUrl}`);
+      
+      // Push using GitHub CLI or token
+      await execAsync(`git push -u origin main --force`);
+      
+      res.json({ 
+        success: true, 
+        message: `Code pushed to ${repoUrl}`,
+        repoUrl: `https://github.com/${username}/${targetRepo}`
+      });
+    } catch (error: any) {
+      console.error("Error pushing to GitHub:", error);
+      res.status(500).json({ error: error.message || "Failed to push to GitHub" });
+    }
+  });
+
+  app.get("/api/github/status", async (req: Request, res: Response) => {
+    try {
+      const { getGitHubUser } = await import("./github-client");
+      const user = await getGitHubUser();
+      res.json({ connected: true, username: user.login });
+    } catch (error) {
+      res.json({ connected: false });
+    }
+  });
+
   // Gmail integration endpoints
   app.get("/api/gmail/inbox", async (req: Request, res: Response) => {
     try {
