@@ -1,0 +1,238 @@
+# Pepperoni Rollers Application Configuration
+# This file contains business rules, tax rates, product info, and other settings
+# Last updated: 2026-01-13
+# Company branding and contact information
+
+version: 1.0.0
+lastUpdated: 2026-01-18T22:40:18.871Z
+updatedBy: admin
+branding:
+  companyName: Pepperoni Rollers
+  tagline: Best In New Philadelphia
+  supportEmail: support@pepperonirollers.com
+  supportPhone: (304) 555-0100
+  websiteUrl: https://pepperonirollers.com
+taxes:
+  rules:
+    - stateCode: WV
+      stateName: West Virginia
+      rate: 0.075
+      isRequired: true
+      description: West Virginia state sales tax (required)
+    - stateCode: OH
+      stateName: Ohio
+      rate: 0.065
+      isRequired: false
+      description: Ohio state sales tax (optional)
+    - stateCode: PA
+      stateName: Pennsylvania
+      rate: 0.06
+      isRequired: false
+      description: Pennsylvania state sales tax (optional)
+  defaultTaxExempt: true
+products:
+  - id: prod-1
+    name: Pepperoni & Cheese
+    pricePerUnit: 2.5
+    costPerUnit: 1.25
+    unitsPerCase: 13
+    description: Classic pepperoni roller with cheese
+    isActive: true
+  - id: prod-2
+    name: Cheese Only
+    pricePerUnit: 2.5
+    costPerUnit: 1.25
+    unitsPerCase: 13
+    description: Delicious cheese roller without pepperoni
+    isActive: true
+  - id: prod-3
+    name: Pepperoni Only
+    pricePerUnit: 2.5
+    costPerUnit: 1.25
+    unitsPerCase: 13
+    description: Savory pepperoni roller
+    isActive: true
+  - id: prod-4
+    name: Pepper Jack
+    pricePerUnit: 3
+    costPerUnit: 1.5
+    unitsPerCase: 13
+    description: Pepperoni, banana peppers, pepper jack cheese, garlic butter, and parmesan cheese
+    isActive: true
+  - id: prod-5
+    name: Jalapeno Cheddar
+    pricePerUnit: 3
+    costPerUnit: 1.5
+    unitsPerCase: 13
+    description: Pepperoni, jalapenos, cheddar cheese, garlic butter, and parmesan cheese
+    isActive: true
+  - id: prod-6
+    name: Apple Pie
+    pricePerUnit: 3
+    costPerUnit: 1.5
+    unitsPerCase: 13
+    description: Apple pie filling and topped with butter, cinnamon, and sugar
+    isActive: true
+businessRules:
+  profitMarginPercent: 40
+  minimumOrderAmount: 50
+  maximumOrderAmount: 10000
+  defaultDeliveryLeadDays: 14
+  orderDeadlineLeadDays: 7
+  paymentTermsDays: 30
+  allowPartialPayments: true
+  requireSignatureOnDelivery: false
+deliveryFees:
+  defaultTripFee: 45
+  mileageRatePerMile: 0.58
+  freeDeliveryThreshold: 500
+communication:
+  senderName: Pepperoni Rollers
+  senderEmail: noreply@pepperonirollers.com
+  enableEmailNotifications: true
+  enableSmsNotifications: true
+  reminderDaysBeforeDeadline: 3
+  followUpDaysAfterDelivery: 7
+smsAutomation:
+  businessHours:
+    enabled: true
+    timezone: America/New_York
+    startTime: "09:00"
+    endTime: "17:00"
+    activeDays:
+      - monday
+      - tuesday
+      - wednesday
+      - thursday
+      - friday
+    afterHoursMessage: "Thanks for reaching out! We're currently outside business hours (Mon-Fri 9AM-5PM ET). We'll respond when we're back."
+  keywordTriggers:
+    enabled: true
+    triggers:
+      - pattern: "STOP"
+        action: resolve
+        response: "You have been unsubscribed. Reply START to resubscribe."
+        priority: 1
+        caseSensitive: false
+      - pattern: "HELP"
+        action: auto_reply
+        response: "Need help? Call us at (304) 555-0100 or visit pepperonirollers.com. Reply STOP to unsubscribe."
+        priority: 2
+        caseSensitive: false
+  inactivityFollowUp:
+    enabled: true
+    rules:
+      - name: "No response after 24 hours"
+        inactivityHours: 24
+        message: "Hi! Just checking in - did you have any questions about your fundraiser?"
+        maxFollowUps: 1
+      - name: "No response after 72 hours"
+        inactivityHours: 72
+        message: "We haven't heard back from you. Let us know if you'd still like to proceed with your fundraiser!"
+        maxFollowUps: 1
+workflow:
+  leadStatuses:
+    - id: new
+      label: Virgin Lead
+      color: "#94a3b8"
+      order: 1
+      isTerminal: false
+    - id: contacted
+      label: Contacted
+      color: "#3b82f6"
+      order: 2
+      isTerminal: false
+    - id: qualified
+      label: Qualified
+      color: "#8b5cf6"
+      order: 3
+      isTerminal: false
+    - id: proposal
+      label: Proposal Sent
+      color: "#f59e0b"
+      order: 4
+      isTerminal: false
+    - id: converted
+      label: Converted
+      color: "#22c55e"
+      order: 5
+      isTerminal: true
+    - id: lost
+      label: Fell Thru
+      color: "#ef4444"
+      order: 6
+      isTerminal: true
+  campaignStatuses:
+    - id: pending
+      label: Pending
+      color: "#94a3b8"
+      order: 1
+      isTerminal: false
+    - id: collecting
+      label: Collecting Orders
+      color: "#8b5cf6"
+      order: 3
+      isTerminal: false
+    - id: submitted
+      label: Orders Submitted
+      color: "#f59e0b"
+      order: 4
+      isTerminal: false
+    - id: production
+      label: In Production
+      color: "#f97316"
+      order: 5
+      isTerminal: false
+    - id: scheduled
+      label: Delivery Scheduled
+      color: "#06b6d4"
+      order: 6
+      isTerminal: false
+    - id: delivered
+      label: Delivered
+      color: "#22c55e"
+      order: 7
+      isTerminal: true
+    - id: completed
+      label: Completed
+      color: "#10b981"
+      order: 8
+      isTerminal: true
+  orderStatuses:
+    - id: draft
+      label: Draft
+      color: "#94a3b8"
+    - id: submitted
+      label: Submitted
+      color: "#3b82f6"
+    - id: confirmed
+      label: Confirmed
+      color: "#22c55e"
+    - id: cancelled
+      label: Cancelled
+      color: "#ef4444"
+  deliveryStatuses:
+    - id: scheduled
+      label: Scheduled
+      color: "#3b82f6"
+    - id: in_transit
+      label: In Transit
+      color: "#f59e0b"
+    - id: delivered
+      label: Delivered
+      color: "#22c55e"
+webhooks:
+  enabled: true
+  endpoints:
+    newCustomer:
+      url: ""
+      enabled: false
+      description: Triggered when a new organization/customer is created
+    newCampaign:
+      url: ""
+      enabled: false
+      description: Triggered when a new campaign is created
+    deliveryDateChange:
+      url: ""
+      enabled: false
+      description: Triggered when a delivery date is changed on the calendar

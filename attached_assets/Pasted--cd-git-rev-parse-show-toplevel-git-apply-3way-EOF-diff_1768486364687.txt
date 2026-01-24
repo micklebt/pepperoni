@@ -1,0 +1,76 @@
+ (cd "$(git rev-parse --show-toplevel)" && git apply --3way <<'EOF' 
+diff --git a/server/index.ts b/server/index.ts
+index ee48f9bff382bdabd3daaa83a58cb64a7d4f399b..76279a3b239214f5083d5930b7cb7deb46b41d55 100644
+--- a/server/index.ts
++++ b/server/index.ts
+@@ -1,60 +1,66 @@
+ import express, { type Request, Response, NextFunction } from "express";
+ import session from "express-session";
++import crypto from "crypto";
+ import { registerRoutes } from "./routes";
+ import { serveStatic } from "./static";
+ import { createServer } from "http";
+ import { autoSeedIfEmpty } from "./storage";
+ 
+ const app = express();
+ const httpServer = createServer(app);
+ 
+ declare module "http" {
+   interface IncomingMessage {
+     rawBody: unknown;
+   }
+ }
+ 
+ declare module "express-session" {
+   interface SessionData {
+     userId: string;
+   }
+ }
+ 
+ app.use(
+   express.json({
+     verify: (req, _res, buf) => {
+       req.rawBody = buf;
+     },
+   }),
+ );
+ 
+ app.use(express.urlencoded({ extended: false }));
+ 
++// Security: fall back to a random session secret if none is provided so we never
++// ship with a hardcoded secret in production-like environments.
++const sessionSecret =
++  process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
++
+ app.use(
+   session({
+-    secret: process.env.SESSION_SECRET || "pepperoni-rollers-secret-key-2026",
++    secret: sessionSecret,
+     resave: false,
+     saveUninitialized: false,
+     cookie: {
+       secure: process.env.NODE_ENV === "production",
+       httpOnly: true,
+       maxAge: 24 * 60 * 60 * 1000,
+     },
+   })
+ );
+ 
+ export function log(message: string, source = "express") {
+   const formattedTime = new Date().toLocaleTimeString("en-US", {
+     hour: "numeric",
+     minute: "2-digit",
+     second: "2-digit",
+     hour12: true,
+   });
+ 
+   console.log(`${formattedTime} [${source}] ${message}`);
+ }
+ 
+ app.use((req, res, next) => {
+   const start = Date.now();
+   const path = req.path;
+   let capturedJsonResponse: Record<string, any> | undefined = undefined;
+ 
+EOF
+)

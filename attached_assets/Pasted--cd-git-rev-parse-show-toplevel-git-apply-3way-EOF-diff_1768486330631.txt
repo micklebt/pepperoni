@@ -1,0 +1,207 @@
+ (cd "$(git rev-parse --show-toplevel)" && git apply --3way <<'EOF' 
+diff --git a/client/src/pages/Pipeline.tsx b/client/src/pages/Pipeline.tsx
+index 043b81b1077e24a719543509ad0cf6b6cf0fc20b..4bada5e4b14cb0b3b5424aba6f10dc05e3aa1c46 100644
+--- a/client/src/pages/Pipeline.tsx
++++ b/client/src/pages/Pipeline.tsx
+@@ -157,50 +157,77 @@ function MetricCard({
+   subtitle
+ }: { 
+   title: string; 
+   value: string | number; 
+   icon: React.ElementType; 
+   subtitle?: string;
+ }) {
+   return (
+     <Card className="hover-elevate" data-testid={`metric-${title.toLowerCase().replace(/\s+/g, '-')}`}>
+       <CardContent className="pt-6">
+         <div className="flex items-start justify-between gap-4">
+           <div className="space-y-1">
+             <p className="text-sm text-muted-foreground">{title}</p>
+             <p className="text-2xl font-bold text-foreground">{value}</p>
+             {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+           </div>
+           <div className="p-2 rounded-lg bg-primary/10">
+             <Icon className="w-5 h-5 text-primary" />
+           </div>
+         </div>
+       </CardContent>
+     </Card>
+   );
+ }
+ 
++interface StatusLegendItem {
++  key: string;
++  label: string;
++  colorClass: string;
++}
++
++function StatusLegend({ title, helper, items }: { title: string; helper: string; items: StatusLegendItem[] }) {
++  return (
++    <Card className="bg-muted/30">
++      <CardHeader className="pb-2">
++        <CardTitle className="text-sm">{title}</CardTitle>
++        <p className="text-xs text-muted-foreground">{helper}</p>
++      </CardHeader>
++      <CardContent className="pt-0">
++        <div className="flex flex-wrap gap-2">
++          {items.map((item) => (
++            <div key={item.key} className="flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1 text-xs">
++              <span className={`h-2.5 w-2.5 rounded-full ${item.colorClass}`} />
++              <span className="text-muted-foreground">{item.label}</span>
++            </div>
++          ))}
++        </div>
++      </CardContent>
++    </Card>
++  );
++}
++
+ interface LeadCardProps {
+   lead: LeadPipelineItem;
+   onViewDetails: () => void;
+   onEdit: () => void;
+   onDelete: () => void;
+   onStatusAdvance: (newStatus: string) => void;
+   onSendMessage: () => void;
+   onArchive?: () => void;
+   onRestore?: () => void;
+   onViewCalendar?: () => void;
+   onViewTimeline?: () => void;
+ }
+ 
+ const leadStatusOrder = ["new", "contacted", "qualified", "converted"];
+ 
+ function LeadCard({ lead, onViewDetails, onEdit, onDelete, onStatusAdvance, onSendMessage, onArchive, onRestore, onViewCalendar, onViewTimeline }: LeadCardProps) {
+   const currentIndex = leadStatusOrder.indexOf(lead.leadStatus);
+   const nextStatus = currentIndex >= 0 && currentIndex < leadStatusOrder.length - 1 
+     ? leadStatusOrder[currentIndex + 1] 
+     : null;
+   const isInactive = lead.isActive === false;
+ 
+   const handleAdvance = (e: React.MouseEvent) => {
+     e.stopPropagation();
+     if (nextStatus) {
+@@ -645,50 +672,60 @@ export default function Pipeline() {
+ 
+   const { data: leads, isLoading: leadsLoading } = useQuery<LeadPipelineItem[]>({
+     queryKey: ["/api/pipeline/leads"],
+   });
+ 
+   const { data: campaigns, isLoading: campaignsLoading } = useQuery<CampaignPipelineItem[]>({
+     queryKey: ["/api/pipeline/campaigns"],
+   });
+ 
+   const leadsByStatus = (leads || []).reduce((acc, lead) => {
+     const status = lead.leadStatus || "new";
+     if (!acc[status]) acc[status] = [];
+     acc[status].push(lead);
+     return acc;
+   }, {} as Record<string, LeadPipelineItem[]>);
+ 
+   const campaignsByStatus = (campaigns || []).reduce((acc, campaign) => {
+     const status = campaign.status || "pending";
+     if (!acc[status]) acc[status] = [];
+     acc[status].push(campaign);
+     return acc;
+   }, {} as Record<string, CampaignPipelineItem[]>);
+ 
+   const leadStatuses = ["new", "contacted", "qualified", "converted"];
+   const campaignStatuses = ["pending", "active", "collecting", "submitted", "production", "scheduled", "delivered", "completed"];
++  const leadLegendItems = leadStatuses.map((status) => ({
++    key: status,
++    label: leadStatusLabels[status],
++    colorClass: leadStatusColors[status],
++  }));
++  const campaignLegendItems = campaignStatuses.map((status) => ({
++    key: status,
++    label: campaignStatusLabels[status],
++    colorClass: campaignStatusColors[status],
++  }));
+ 
+   const organizationTypes = useMemo(() => {
+     const types = new Set<string>();
+     (leads || []).forEach(lead => {
+       if (lead.organizationType) types.add(lead.organizationType);
+     });
+     return Array.from(types).sort();
+   }, [leads]);
+ 
+   const filteredLeads = useMemo(() => {
+     const filtered = (leads || []).filter(lead => {
+       const matchesSearch = leadFilters.search === "" || 
+         lead.organizationName.toLowerCase().includes(leadFilters.search.toLowerCase()) ||
+         lead.firstName.toLowerCase().includes(leadFilters.search.toLowerCase()) ||
+         lead.lastName.toLowerCase().includes(leadFilters.search.toLowerCase()) ||
+         lead.email.toLowerCase().includes(leadFilters.search.toLowerCase());
+       const matchesStatus = leadFilters.status === "all" || lead.leadStatus === leadFilters.status;
+       const matchesType = leadFilters.organizationType === "all" || lead.organizationType === leadFilters.organizationType;
+       const matchesActive = leadFilters.includeInactive || lead.isActive !== false;
+       return matchesSearch && matchesStatus && matchesType && matchesActive;
+     });
+ 
+     // Apply sorting
+     return filtered.sort((a, b) => {
+       let aVal: string | number = "";
+@@ -865,50 +902,59 @@ export default function Pipeline() {
+                   icon={Target}
+                   subtitle="In progress"
+                 />
+                 <MetricCard
+                   title="Revenue"
+                   value={`$${(metrics?.totalRevenue || 0).toLocaleString()}`}
+                   icon={DollarSign}
+                   subtitle="Total orders"
+                 />
+                 <MetricCard
+                   title="Pending Orders"
+                   value={metrics?.pendingOrders || 0}
+                   icon={Package}
+                   subtitle="Awaiting action"
+                 />
+                 <MetricCard
+                   title="Deliveries"
+                   value={metrics?.scheduledDeliveries || 0}
+                   icon={Truck}
+                   subtitle="Scheduled"
+                 />
+               </div>
+             )}
+           </div>
+ 
++          {/* UX: show a legend so new users can quickly decode status colors */}
++          <StatusLegend
++            title={activeTab === "leads" ? "Lead status guide" : "Campaign status guide"}
++            helper={activeTab === "leads"
++              ? "Each colored dot matches a lead stage in the pipeline."
++              : "Each colored dot matches a campaign stage in the pipeline."}
++            items={activeTab === "leads" ? leadLegendItems : campaignLegendItems}
++          />
++
+           <Tabs 
+             value={activeTab} 
+             onValueChange={(value) => {
+               setActiveTab(value);
+               localStorage.setItem("pipeline-active-tab", value);
+             }} 
+             className="w-full"
+           >
+             <TabsList className="grid w-full grid-cols-2 md:w-auto md:inline-grid" data-testid="pipeline-tabs">
+               <TabsTrigger value="leads" className="gap-2" data-testid="tab-leads">
+                 <Users className="w-4 h-4" />
+                 Lead Pipeline
+               </TabsTrigger>
+               <TabsTrigger value="campaigns" className="gap-2" data-testid="tab-campaigns">
+                 <Target className="w-4 h-4" />
+                 Campaign Pipeline
+               </TabsTrigger>
+             </TabsList>
+ 
+             <TabsContent value="leads" className="mt-6 space-y-4">
+               <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+                 <div className="flex flex-wrap gap-2 items-center">
+                   <div className="relative">
+                     <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                     <Input
+ 
+EOF
+)
